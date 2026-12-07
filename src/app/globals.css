@@ -530,3 +530,42 @@ body {
   max-height: 85vh;
   overflow-y: auto;
 }
+
+/* Christmas scenery is scoped to the seasonal theme only. */
+html[data-theme="natale"] body {
+  animation: none;
+  background: linear-gradient(180deg, #04150d33, #04150d99), url("/christmas-scene.svg") center center / cover no-repeat fixed;
+  background-color: #071b12;
+}
+html[data-theme="natale"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  opacity: .46;
+  background-image: radial-gradient(circle, #fff 1.5px, transparent 2.5px), radial-gradient(circle, #fff 1px, transparent 2px);
+  background-size: 173px 197px, 257px 293px;
+  animation: christmas-snow 19s linear infinite;
+}
+@keyframes christmas-snow {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 173px 394px, -257px 293px; }
+}
+html[data-theme="natale"] .arcade-panel {
+  background: linear-gradient(155deg, #153d2aF5, #091f16F5);
+  border-color: #ffd36a80;
+  box-shadow: 0 0 0 1px #ffd36a20, 0 0 24px #d13a3a22;
+}
+html[data-theme="natale"] .btn-arcade { background: #991e2938; box-shadow: 0 0 14px #ff484840; }
+html[data-theme="natale"] .btn-arcade-lime { background: #195e3638; box-shadow: 0 0 14px #49df8640; }
+html[data-theme="natale"] .neon-pink { text-shadow: 0 0 12px #ff484877; }
+html[data-theme="natale"] .neon-lime { text-shadow: 0 0 12px #49df8677; }
+html[data-theme="natale"] .logo-pulse { animation: christmas-logo 2.4s ease-in-out infinite; }
+@keyframes christmas-logo {
+  0%,100% { text-shadow: 0 0 12px #ff4848aa, 0 0 24px #ff484855; }
+  50% { text-shadow: 0 0 12px #ffd36aaa, 0 0 24px #ffd36a55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="natale"] body::before, html[data-theme="natale"] .logo-pulse { animation: none; }
+}
