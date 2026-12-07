@@ -86,6 +86,10 @@ export function SetupScreen() {
           </p>
         </motion.header>
 
+        <section className="arcade-panel rounded-xl p-4 mb-5 w-full max-w-2xl flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="font-display neon-gold text-sm sm:text-lg">TOMBOLA CLASSICA</h3><p className="font-arcade text-lg">Cartelle sul telefono, QR code e numeri da 1 a 90.</p></div>
+          <a href="/classica" className="btn-arcade-lime px-4 py-3 rounded-lg text-xs">Gioca alla classica</a>
+        </section>
         {/* AVVIO RAPIDO: riprendi partita */}
         {hasSavedGame && (
           <motion.div
