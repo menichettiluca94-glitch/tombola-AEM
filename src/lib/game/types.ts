@@ -30,7 +30,7 @@ export interface Card {
   flippedAt: number | null; // timestamp reveal (per animazioni)
 }
 
-export type ThemeId = "arcadeScuro" | "raveNeon"; // temi disponibili
+export type ThemeId = "arcadeScuro" | "raveNeon" | "natale"; // temi disponibili
 
 export interface Theme {
   id: ThemeId;
