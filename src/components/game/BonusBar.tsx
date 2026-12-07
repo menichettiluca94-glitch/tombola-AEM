@@ -35,6 +35,7 @@ export function BonusBar({
   const applyChangeColor = useGameStore((s) => s.applyChangeColor);
   const applyCopri2 = useGameStore((s) => s.applyCopri2);
   const copri2Available = useGameStore((s) => s.copri2Available);
+  const reverseTurn = useGameStore((s) => s.reverseTurn);
   const cambioGiroAvailable = useGameStore((s) => s.cambioGiroAvailable);
   const config = useGameStore((s) => s.config);
   const isSpinning = useGameStore((s) => s.isSpinning);
@@ -123,17 +124,17 @@ export function BonusBar({
         </span>
       </button>
 
-      {/* CAMBIO GIRO (solo display, la logica fisica è gestita offline) */}
-      <div
+      {/* CAMBIO GIRO: applicazione manuale del bonus fisico */}
+      <button type="button" disabled={isSpinning || cambioGiroAvailable <= 0} onClick={reverseTurn}
         className="px-3 py-2 rounded-lg border border-border bg-black/30 text-xs sm:text-sm flex items-center gap-1.5"
-        title="Carta fisica: il giocatore che trova il simbolo 'Cambio giro' riceve una carta fisica da usare quando vuole"
+        title="Usa una carta Cambio giro per invertire la direzione dei prossimi turni"
       >
         <Repeat className="w-4 h-4 neon-cyan" />
         <span className="font-arcade text-muted-foreground">CAMBIO GIRO</span>
         <span className="ml-1 px-1.5 py-0.5 rounded bg-black/40 text-xs neon-cyan">
           {cambioGiroAvailable}
         </span>
-      </div>
+      </button>
 
       {/* MENU CAMBIA COLORE: quando una card è stata selezionata */}
       {changeColorMode && pendingChangeColorCardId && (
