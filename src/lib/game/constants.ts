@@ -62,6 +62,12 @@ export const THEMES: Record<ThemeId, Theme> = {
     bgGradient:
       "radial-gradient(circle at 20% 10%, rgba(255,45,149,0.15), transparent 40%), radial-gradient(circle at 80% 90%, rgba(57,255,20,0.10), transparent 45%), linear-gradient(180deg, #0a0a12 0%, #06060c 100%)",
   },
+  natale: {
+    id: "natale", name: "Natale", description: "Rosso, verde abete, oro e neve. Voce di Babbo Natale.",
+    isDark: true, accent: "#ff4848", accent2: "#49df86", accent3: "#ffd36a",
+    displayFont: "var(--font-press-start)", bodyFont: "var(--font-vt323)",
+    bgGradient: "linear-gradient(180deg, #123b25, #071b12)",
+  },
   raveNeon: {
     id: "raveNeon",
     name: "Rave Neon",
@@ -92,6 +98,10 @@ export const THEME_CSS_VARS: Record<ThemeId, Record<string, string>> = {
     "--arcade-cyan": "#00f0ff",
     "--arcade-bg": "#0a0a12",
     "--arcade-panel": "#14141f",
+  },
+  natale: {
+    "--arcade-pink": "#ff4848", "--arcade-lime": "#49df86", "--arcade-gold": "#ffd36a",
+    "--arcade-cyan": "#f4fff8", "--arcade-bg": "#071b12", "--arcade-panel": "#123b25",
   },
   raveNeon: {
     "--arcade-pink": "#b026ff",
