@@ -329,7 +329,7 @@ export function SetupScreen() {
         </section>
         </div>
         <Dialog open={instructionsOpen} onOpenChange={setInstructionsOpen}>
-          <DialogContent className="arcade-panel max-h-[85dvh] overflow-y-auto sm:max-w-3xl">
+          <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-3xl" style={{position:"fixed",top:"50%",left:"50%",zIndex:10001,background:"var(--arcade-panel)",borderColor:"var(--arcade-gold)",color:"var(--foreground)",maxHeight:"85dvh",overflowY:"auto",boxShadow:"0 16px 70px #000b"}}>
             <DialogHeader><DialogTitle className="font-display neon-gold text-lg">ISTRUZIONI</DialogTitle><DialogDescription>Regolamento delle due modalità</DialogDescription></DialogHeader>
             <h3 className="font-display neon-pink text-sm mt-4">TOMBOLA COLORATA</h3>
             <ol className="space-y-3">
@@ -406,6 +406,7 @@ export function SetupScreen() {
               <Step n={4} title="Vincite">Ambo, terno, quaterna e cinquina sulla stessa riga; tombola con tutti i 15 numeri. Il sistema annuncia i vincitori e il prossimo premio.</Step>
               <Step n={5} title="Fine">La sessione è temporanea: il presentatore deve tenere aperta la pagina.</Step>
             </ol>
+          <button type="button" className="btn-arcade-lime px-4 py-3 rounded-lg text-xs" onClick={()=>setInstructionsOpen(false)}>Chiudi istruzioni</button>
           </DialogContent>
         </Dialog>
       </main>
