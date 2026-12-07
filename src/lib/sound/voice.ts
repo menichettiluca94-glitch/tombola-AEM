@@ -37,12 +37,13 @@ export function speak(text: string, opts?: { interrupt?: boolean }): void {
   try {
     const synth = window.speechSynthesis;
     if (opts?.interrupt) synth.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    const v = pickItalianVoice();
+    const santa = document.documentElement.dataset.theme === 'natale';
+    const u = new SpeechSynthesisUtterance(santa ? `Oh oh oh! ${text}` : text);
+    const v = (santa ? loadVoices().find(v => /^it/i.test(v.lang) && /luca|diego|marco|cosimo|male/i.test(v.name)) : null) ?? pickItalianVoice();
     if (v) u.voice = v;
     u.lang = "it-IT";
-    u.rate = 1.12; // leggermente veloce = allegra
-    u.pitch = 1.25; // tonalità più alta = simpatica
+    u.rate = santa ? 0.85 : 1.12; // leggermente veloce = allegra
+    u.pitch = santa ? 0.65 : 1.25; // tonalità più alta = simpatica
     u.volume = 1;
     synth.speak(u);
   } catch {
