@@ -4,7 +4,6 @@ import Peer, { type DataConnection } from "peerjs";
 import { QRCodeSVG } from "qrcode.react";
 import { PRIZES, ticket, draw, type Player, type Round } from "@/lib/game/classic";
 import { THEME_LIST, applyThemeVars } from "@/lib/game/constants";
-import type { ThemeId } from "@/lib/game/types";
 import { speak } from "@/lib/sound/voice";
 import Link from "next/link";
 
@@ -102,7 +101,7 @@ export default function Classic(){
  {(!me||status.startsWith("Disconnesso")||status.includes("Riprova"))&&<form onSubmit={e=>{e.preventDefault();join();}} className="flex flex-wrap gap-3"><input className="input-arcade p-2 rounded" aria-label="Nome giocatore" placeholder="Il tuo nome" value={name} onChange={e=>setName(e.target.value)} maxLength={30} required/><button className={button} disabled={busy}>{me?"Ricollegati":"Entra in partita"}</button></form>}
  {me&&<><h2 className="neon-gold text-2xl">{me.name} · {count} giocatori</h2><p className="font-display neon-lime text-sm">Si gioca per: {prize}</p><p className="text-center text-4xl neon-gold">Ultimo: {round.drawn.at(-1)??"—"}</p><div className="grid grid-cols-9 gap-1">{me.ticket.flat().map((n,i)=><div key={i} className="aspect-square rounded flex items-center justify-center text-lg sm:text-3xl font-bold" style={{background:n?(marks.has(n)?"var(--arcade-lime)":"#fff7dd"):"var(--arcade-panel)",color:"#16251c"}}>{n||""}</div>)}</div><p>{me.ticket.flat().filter(n=>marks.has(n)).length}/15 numeri segnati</p></>}
  </section>:<><section className="arcade-panel p-4 rounded-xl space-y-4">
- <div className="flex flex-wrap gap-3 items-center"><label>Tema <select className="bg-black border rounded p-2" value={round.theme} onChange={e=>broadcast({...current.current,theme:e.target.value as ThemeId})}>{THEME_LIST.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label><button className="btn-arcade p-2 text-xs rounded" onClick={()=>setVoice(v=>!v)}>Voce {voice?"ON":"OFF"}</button></div>
+ <div className="flex flex-wrap gap-3 items-center"><button className="btn-arcade p-2 text-xs rounded" onClick={()=>setVoice(v=>!v)}>Voce {voice?"ON":"OFF"}</button></div>
  {!room?<button className={button} onClick={host} disabled={busy}>Crea partita</button>:<><p role="status">{round.closed?"Partita terminata":round.drawn.length?"Iscrizioni chiuse":status} · {players.length} giocatori</p>
  {!round.drawn.length&&!round.closed&&<div className="flex flex-wrap gap-5 items-center"><div className="bg-white p-3 rounded"><QRCodeSVG value={url} size={180} level="M"/></div><div className="min-w-0 flex-1"><p>Inquadra il QR per ricevere la cartella.</p><a className="neon-cyan break-all" href={url}>{url}</a><button className="block btn-arcade p-2 rounded text-xs mt-2" onClick={()=>navigator.clipboard.writeText(url).then(()=>setStatus("Link copiato")).catch(()=>setStatus("Copia manualmente il link"))}>Copia link</button></div></div>}
  <p>{players.map(p=>p.name).join(" · ")||"In attesa di giocatori"}</p>
