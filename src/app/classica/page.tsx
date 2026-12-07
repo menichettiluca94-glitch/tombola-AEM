@@ -21,7 +21,10 @@ export default function Classic(){
  const roster=useRef(new Map<string,Player>()), current=useRef<Round>(initial()), lastWin=useRef(0);
  const conn=useRef<DataConnection|null>(null);
  useEffect(()=>{
-   const id=new URLSearchParams(location.search).get("room");
+   const params=new URLSearchParams(location.search);
+   const id=params.get("room");
+   const selected=THEME_LIST.find(t=>t.id===params.get("theme"));
+   if(!id&&selected){current.current={...current.current,theme:selected.id};setRound(current.current);}
    if(id && /^aem-[a-zA-Z0-9-]{36}$/.test(id)){setGuest(true);setRoom(id);}
    setReady(true);
    return ()=>{peer.current?.destroy();};
