@@ -27,6 +27,9 @@ import { randomMockeryMessage } from "@/lib/game/mockery";
 
 interface GameActions {
   _hydrated: boolean;
+  turnIndex: number;
+  turnDirection: 1 | -1;
+  reverseTurn: () => void;
   setHydrated: (v: boolean) => void;
   startGame: (config: Omit<GameConfig, "cardsPerColor" | "totalCards">) => void;
   callNumber: (n: number) => void;
@@ -51,9 +54,11 @@ type Store = GameState & GameActions;
 
 const initialSound = { sfxEnabled: true, musicEnabled: false, voiceEnabled: true };
 
-const initialState: GameState & { _hydrated: boolean } = {
+const initialState: GameState & { _hydrated: boolean; turnIndex: number; turnDirection: 1 | -1 } = {
   ...{ phase: "setup", config: null, cards: [], calledNumbers: [], wins: [], lastWin: null, error: null, copri2Available: 0, cambioGiroAvailable: 0, isSpinning: false, spinTargetId: null, sound: initialSound } as GameState,
   _hydrated: false,
+  turnIndex: 0,
+  turnDirection: 1,
 };
 
 export const useGameStore = create<Store>()(
@@ -82,6 +87,8 @@ export const useGameStore = create<Store>()(
           config,
           cards,
           calledNumbers: [],
+          turnIndex: 0,
+          turnDirection: 1,
           wins: [],
           lastWin: null,
           error: null,
@@ -158,6 +165,7 @@ export const useGameStore = create<Store>()(
         set({
           cards: newCards,
           calledNumbers,
+          turnIndex: (state.turnIndex + state.turnDirection + (state.config?.playerCount ?? 1)) % (state.config?.playerCount ?? 1),
           isSpinning: false,
           spinTargetId: null,
           copri2Available,
@@ -235,6 +243,12 @@ export const useGameStore = create<Store>()(
         set({ cambioGiroAvailable: state.cambioGiroAvailable - 1 });
       },
 
+      reverseTurn: () => {
+        const state = get();
+        if (state.isSpinning || !state.config || state.cambioGiroAvailable <= 0) return;
+        set({turnDirection: state.turnDirection === 1 ? -1 : 1, cambioGiroAvailable: state.cambioGiroAvailable - 1});
+      },
+
       consumeCopri2: () => {
         const state = get();
         if (state.copri2Available <= 0) return;
@@ -254,6 +268,8 @@ export const useGameStore = create<Store>()(
           phase: "playing",
           cards,
           calledNumbers: [],
+          turnIndex: 0,
+          turnDirection: 1,
           wins: [],
           lastWin: null,
           error: null,
@@ -298,6 +314,8 @@ export const useGameStore = create<Store>()(
         config: s.config,
         cards: s.cards,
         calledNumbers: s.calledNumbers,
+        turnIndex: s.turnIndex,
+        turnDirection: s.turnDirection,
         wins: s.wins,
         copri2Available: s.copri2Available,
         cambioGiroAvailable: s.cambioGiroAvailable,
