@@ -6,6 +6,7 @@ import { useGameStore } from "@/hooks/game/useGameStore";
 import { GAME_COLORS, THEME_LIST, THEMES, applyThemeVars } from "@/lib/game/constants";
 import type { ThemeId } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   Dices,
   Sparkles,
@@ -27,6 +28,7 @@ export function SetupScreen() {
   const savedCalled = useGameStore((s) => s.calledNumbers);
 
   const [themeId, setThemeId] = useState<ThemeId>("arcadeScuro");
+  const [instructionsOpen, setInstructionsOpen] = useState(false);
   const [playerCount, setPlayerCount] = useState(3);
   const [useNames, setUseNames] = useState(false);
   const [names, setNames] = useState<string[]>(Array(10).fill(""));
@@ -64,85 +66,20 @@ export function SetupScreen() {
   return (
     <div className="min-h-screen flex flex-col">
       <main className="flex-1 flex flex-col items-center justify-start px-3 sm:px-4 py-5 md:py-8">
-        {/* TITOLO */}
-        <motion.header
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="text-center mb-5 md:mb-7"
-        >
-          <h1
-            className="font-display logo-pulse text-4xl sm:text-5xl md:text-7xl leading-tight"
-            style={{ color: "var(--arcade-pink)" }}
-          >
-            TOMBOLA
-          </h1>
-          <h2 className="font-display text-3xl sm:text-4xl md:text-6xl mt-2 neon-lime">
-            COLORATA
-          </h2>
-          <p className="font-arcade text-lg sm:text-xl md:text-2xl mt-3 text-muted-foreground max-w-2xl mx-auto">
-            Il banditore governa mouse e tastiera. I giocatori scelgono un numero,
-            la tabella lo rivela… e sboccia il colore nascosto!
-          </p>
-        </motion.header>
-
-        <section className="arcade-panel rounded-xl p-4 mb-5 w-full max-w-2xl flex flex-wrap items-center justify-between gap-3">
-          <div><h3 className="font-display neon-gold text-sm sm:text-lg">TOMBOLA CLASSICA</h3><p className="font-arcade text-lg">Cartelle sul telefono, QR code e numeri da 1 a 90.</p></div>
-          <a href="/classica" className="btn-arcade-lime px-4 py-3 rounded-lg text-xs">Gioca alla classica</a>
-        </section>
-        {/* AVVIO RAPIDO: riprendi partita */}
-        {hasSavedGame && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="arcade-panel rounded-lg p-3 mb-4 w-full max-w-2xl"
-          >
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="text-center sm:text-left">
-                <div className="font-display text-sm neon-gold blink">
-                  PARTITA IN CORSO
-                </div>
-                <div className="font-arcade text-lg text-foreground mt-1">
-                  {savedConfig?.playerCount} giocatori ·{" "}
-                  {savedCalled.length}/{savedCards.length} numeri detti
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={handleResume}
-                  className="btn-arcade-lime px-4 py-2 rounded text-xs"
-                >
-                  <Play className="inline w-4 h-4 mr-1" />
-                  Riprendi
-                </button>
-                <button
-                  onClick={() => resetAll()}
-                  className="btn-arcade px-4 py-2 rounded text-xs"
-                >
-                  <RotateCcw className="inline w-4 h-4 mr-1" />
-                  Ricomincia
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {/* CARD SETUP */}
-        <motion.section
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.15 }}
-          className="arcade-panel rounded-xl p-4 sm:p-5 md:p-6 w-full max-w-2xl"
-        >
+        <header className="w-full max-w-6xl mb-5">
+          <div className="flex justify-end"><button type="button" className="btn-arcade px-3 py-2 rounded-lg text-xs flex items-center gap-2" onClick={()=>setInstructionsOpen(true)}><ListOrdered className="w-4 h-4"/> Istruzioni</button></div>
+          <h1 className="font-display logo-pulse text-3xl sm:text-5xl md:text-6xl text-center neon-pink mt-3">TOMBOLA AEM</h1>
+          <p className="text-center text-muted-foreground mt-3">Scegli il tema e la modalità di gioco</p>
+        </header>
           {/* TEMA — SELECT */}
-          <div className="mb-5">
+          <div className="arcade-panel rounded-xl p-4 sm:p-5 w-full max-w-6xl mb-5">
             <div className="flex items-center gap-2 mb-2">
               <Palette className="w-5 h-5 neon-cyan" />
               <h3 className="font-display text-base sm:text-lg neon-cyan">
                 TEMA
               </h3>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {THEME_LIST.map((t) => (
                 <button
                   key={t.id}
@@ -181,6 +118,53 @@ export function SetupScreen() {
             </div>
           </div>
 
+        {/* AVVIO RAPIDO: riprendi partita */}
+        {hasSavedGame && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="arcade-panel rounded-lg p-3 mb-4 w-full max-w-2xl"
+          >
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="text-center sm:text-left">
+                <div className="font-display text-sm neon-gold blink">
+                  PARTITA IN CORSO
+                </div>
+                <div className="font-arcade text-lg text-foreground mt-1">
+                  {savedConfig?.playerCount} giocatori ·{" "}
+                  {savedCalled.length}/{savedCards.length} numeri detti
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={handleResume}
+                  className="btn-arcade-lime px-4 py-2 rounded text-xs"
+                >
+                  <Play className="inline w-4 h-4 mr-1" />
+                  Riprendi
+                </button>
+                <button
+                  onClick={() => resetAll()}
+                  className="btn-arcade px-4 py-2 rounded text-xs"
+                >
+                  <RotateCcw className="inline w-4 h-4 mr-1" />
+                  Ricomincia
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full max-w-6xl items-stretch">
+        {/* CARD SETUP */}
+        <motion.section
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.15 }}
+          className="arcade-panel rounded-xl p-4 sm:p-5 md:p-6 w-full min-w-0"
+        >
+          <h2 className="font-display neon-pink text-lg sm:text-xl mb-2">TOMBOLA COLORATA</h2>
+          <p className="text-muted-foreground mb-5">Il banditore governa il tabellone. Scegli un numero e scopri il colore nascosto!</p>
           {/* NUMERO GIOCATORI */}
           <div className="mb-5">
             <div className="flex items-center gap-2 mb-2">
@@ -189,7 +173,7 @@ export function SetupScreen() {
                 QUANTI GIOCATORI?
               </h3>
             </div>
-            <div className="grid grid-cols-5 sm:grid-cols-9 gap-2">
+            <div className="grid grid-cols-5 xl:grid-cols-9 gap-2">
               {Array.from({ length: 9 }, (_, i) => i + 2).map((n) => (
                 <button
                   key={n}
@@ -331,21 +315,23 @@ export function SetupScreen() {
           </button>
         </motion.section>
 
-        {/* REGOLAMENTO DETTAGLIATO A STEP */}
-        <motion.section
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.4 }}
-          className="mt-5 max-w-2xl w-full"
-        >
-          <div className="arcade-panel rounded-xl p-4 sm:p-5">
-            <div className="flex items-center gap-2 mb-3">
-              <ListOrdered className="w-5 h-5 neon-pink" />
-              <h3 className="font-display text-base sm:text-lg neon-pink">
-                COME SI GIOCA — REGOLAMENTO
-              </h3>
-            </div>
-
+        <section className="arcade-panel rounded-xl p-4 sm:p-5 md:p-6 flex flex-col gap-5 min-w-0">
+          <h2 className="font-display neon-gold text-lg sm:text-xl">TOMBOLA CLASSICA</h2>
+          <p className="text-muted-foreground">La tombola tradizionale, con cartelle digitali direttamente sul telefono.</p>
+          <div className="grid grid-cols-9 gap-1 mx-auto w-full max-w-md" aria-hidden="true">
+            {[3,0,24,0,42,0,67,0,88,0,14,0,35,0,56,0,75,89,8,19,29,0,49,59,0,0,0].map((n,i)=><div key={i} className="aspect-square rounded border border-border flex items-center justify-center text-xl" style={{background:n?"#fff1cf":"var(--arcade-panel)",color:"#16251c"}}>{n||""}</div>)}
+          </div>
+          <div className="space-y-2 bg-black/30 border border-border rounded-lg p-4">
+            <p>• Cartella personale da 15 numeri</p><p>• Accesso tramite QR code</p><p>• Estrazione da 1 a 90</p><p>• Vincite automatiche, fino alla tombola</p>
+          </div>
+          <p className="neon-cyan">Tema selezionato: {THEMES[themeId].name}</p>
+          <a href={"/classica?theme="+encodeURIComponent(themeId)} className="btn-arcade-lime w-full py-4 rounded-lg text-sm text-center mt-auto">AVVIA TOMBOLA CLASSICA</a>
+        </section>
+        </div>
+        <Dialog open={instructionsOpen} onOpenChange={setInstructionsOpen}>
+          <DialogContent className="arcade-panel max-h-[85dvh] overflow-y-auto sm:max-w-3xl">
+            <DialogHeader><DialogTitle className="font-display neon-gold text-lg">ISTRUZIONI</DialogTitle><DialogDescription>Regolamento delle due modalità</DialogDescription></DialogHeader>
+            <h3 className="font-display neon-pink text-sm mt-4">TOMBOLA COLORATA</h3>
             <ol className="space-y-3">
               <Step n={1} title="Setup">
                 Il <b>banditore</b> è l&apos;unico al computer. Sceglie tema e
@@ -412,13 +398,21 @@ export function SetupScreen() {
                 al setup.
               </Step>
             </ol>
-          </div>
-        </motion.section>
+            <h3 className="font-display neon-gold text-sm mt-5">TOMBOLA CLASSICA</h3>
+            <ol className="space-y-3">
+              <Step n={1} title="Crea partita">Il presentatore crea una sala e mostra il QR code.</Step>
+              <Step n={2} title="Accedi">I giocatori scansionano il QR e inseriscono il nome per ricevere una cartella. Al primo numero le iscrizioni si chiudono.</Step>
+              <Step n={3} title="Estrazione">Il presentatore estrae i numeri; le cartelle si aggiornano automaticamente.</Step>
+              <Step n={4} title="Vincite">Ambo, terno, quaterna e cinquina sulla stessa riga; tombola con tutti i 15 numeri. Il sistema annuncia i vincitori e il prossimo premio.</Step>
+              <Step n={5} title="Fine">La sessione è temporanea: il presentatore deve tenere aperta la pagina.</Step>
+            </ol>
+          </DialogContent>
+        </Dialog>
       </main>
 
       <footer className="mt-auto border-t border-[rgba(255,45,149,0.2)] py-3 px-4 text-center">
         <p className="font-arcade text-base text-muted-foreground">
-          Tombola Colorata · tema{" "}
+          Tombola AEM · tema{" "}
           <span className="neon-pink">{THEMES[themeId].name}</span> · fatto con
           HTML, CSS, JS e tanto neon
         </p>
