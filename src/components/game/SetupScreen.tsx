@@ -313,7 +313,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
             <Dices className="w-5 h-5" />
             AVVIA COLORATA LOCALE
           </button>
-          <a href={"/colorata-online?theme="+encodeURIComponent(themeId)} className="btn-arcade w-full min-h-[64px] px-3 py-3 rounded-lg text-xs sm:text-sm flex items-center justify-center text-center mt-3">AVVIA COLORATA ONLINE</a>
+          <a href={"/colorata-online?theme="+encodeURIComponent(themeId)+"&players="+playerCount} className="btn-arcade w-full min-h-[64px] px-3 py-3 rounded-lg text-xs sm:text-sm flex items-center justify-center text-center mt-3">AVVIA COLORATA ONLINE</a>
         </motion.section>
 
         <section className="arcade-panel rounded-xl p-4 sm:p-5 md:p-6 flex flex-col gap-5 min-w-0">
