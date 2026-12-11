@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useGameStore } from "@/hooks/game/useGameStore";
+import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { getGridColumns, WIN_LABELS } from "@/lib/game/constants";
 import {
   playSpinTick,
@@ -24,19 +24,20 @@ import { RecapModal } from "./RecapModal";
 import type { Card as CardType, WinLevel } from "@/lib/game/types";
 import { Sparkles, Repeat, ShieldX, X, BookOpen } from "lucide-react";
 
-export function GameScreen() {
-  const cards = useGameStore((s) => s.cards);
-  const config = useGameStore((s) => s.config);
-  const isSpinning = useGameStore((s) => s.isSpinning);
-  const spinTargetId = useGameStore((s) => s.spinTargetId);
-  const calledNumbers = useGameStore((s) => s.calledNumbers);
-  const error = useGameStore((s) => s.error);
-  const lastWin = useGameStore((s) => s.lastWin);
-  const sound = useGameStore((s) => s.sound);
-  const applyCopri2 = useGameStore((s) => s.applyCopri2);
+export function GameScreen({ online = false, canPlay = true }: { online?: boolean; canPlay?: boolean } = {}) {
+  const gameApi = useGameViewApi();
+  const cards = useGameViewStore((s) => s.cards);
+  const config = useGameViewStore((s) => s.config);
+  const isSpinning = useGameViewStore((s) => s.isSpinning);
+  const spinTargetId = useGameViewStore((s) => s.spinTargetId);
+  const calledNumbers = useGameViewStore((s) => s.calledNumbers);
+  const error = useGameViewStore((s) => s.error);
+  const lastWin = useGameViewStore((s) => s.lastWin);
+  const sound = useGameViewStore((s) => s.sound);
+  const applyCopri2 = useGameViewStore((s) => s.applyCopri2);
 
   // Preleviamo la lista della smorfia persistente dallo store globale
-  const smorfiaList = useGameStore((s) => s.smorfiaList);
+  const smorfiaList = useGameViewStore((s) => s.smorfiaList);
 
   const [spotlightIndex, setSpotlightIndex] = useState<number | null>(null);
   const [isCharging, setIsCharging] = useState(false);
@@ -60,7 +61,7 @@ export function GameScreen() {
   const inputRef = useRef<HTMLInputElement>(null);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  const callNumber = useGameStore((s) => s.callNumber);
+  const callNumber = useGameViewStore((s) => s.callNumber);
 
   // unlock audio al primo gesto
   useEffect(() => {
@@ -92,7 +93,7 @@ export function GameScreen() {
     if (!isSpinning || !spinTargetId) return;
     // leggiamo lo stato corrente dallo store (non dalle props di closure)
     // per evitare riavvii non necessari dell'effetto.
-    const currentCards = useGameStore.getState().cards;
+    const currentCards = gameApi.getState().cards;
     const targetIdx = currentCards.findIndex((c) => c.id === spinTargetId);
     if (targetIdx < 0) return;
 
@@ -128,7 +129,7 @@ export function GameScreen() {
       elapsed += intervals[i];
       const t = setTimeout(() => {
         setSpotlightIndex(idx);
-        if (useGameStore.getState().sound.sfxEnabled) playSpinTick();
+        if (gameApi.getState().sound.sfxEnabled) playSpinTick();
       }, elapsed);
       timersRef.current.push(t);
     });
@@ -136,7 +137,7 @@ export function GameScreen() {
     // atterraggio sul target + CHARGE UP (animazione epica pre-flip)
     const landDelay = elapsed + 60;
     const landT = setTimeout(() => {
-      if (useGameStore.getState().sound.sfxEnabled) playLand();
+      if (gameApi.getState().sound.sfxEnabled) playLand();
       // attiva la fase di "charge up" sulla card bersaglio
       setIsCharging(true);
     }, landDelay);
@@ -147,7 +148,7 @@ export function GameScreen() {
     const flipT = setTimeout(() => {
       // fine charge up, ora parte il flip
       setIsCharging(false);
-      if (useGameStore.getState().sound.sfxEnabled) playFlip();
+      if (gameApi.getState().sound.sfxEnabled) playFlip();
     }, flipDelay);
     timersRef.current.push(flipT);
 
@@ -155,24 +156,25 @@ export function GameScreen() {
     // in animazione, chiamiamo finalizeReveal per aggiornare lo stato.
     const finalizeDelay = flipDelay + 350;
     const finalT = setTimeout(() => {
-      const st = useGameStore.getState();
+      const st = gameApi.getState();
       const targetCard = st.cards.find((c) => c.id === spinTargetId);
       if (targetCard) {
         st.finalizeReveal(targetCard.id);
+        const revealedCard = gameApi.getState().cards.find(c => c.id === targetCard.id) ?? targetCard;
 
         // Legge dallo store globale aggiornato
         const smorfiaInfo = st.smorfiaList[targetCard.number];
 
-        const stAfter = useGameStore.getState();
+        const stAfter = gameApi.getState();
         const newWin = stAfter.lastWin;
 
-        if (targetCard.symbol && st.sound.sfxEnabled) {
+        if (revealedCard.symbol && st.sound.sfxEnabled) {
           setTimeout(() => playSymbol(), 400);
           setTimeout(() => {
             setSymbolPopup({
-              kind: targetCard.symbol!,
+              kind: revealedCard.symbol!,
               cardNumber: targetCard.number,
-              colorName: targetCard.color.name,
+              colorName: revealedCard.color.name,
             });
           }, 500);
         }
@@ -184,8 +186,8 @@ export function GameScreen() {
         if (st.sound.voiceEnabled && isVoiceSupported()) {
           setTimeout(() => {
             const fraseVoce = smorfiaInfo
-              ? `Numero ${targetCard.number}, ${smorfiaInfo.significato}! Colore: ${targetCard.color.name}!`
-              : `Numero ${targetCard.number}: ${targetCard.color.name}!`;
+              ? `Numero ${targetCard.number}, ${smorfiaInfo.significato}! Colore: ${revealedCard.color.name}!`
+              : `Numero ${targetCard.number}: ${revealedCard.color.name}!`;
 
             speak(fraseVoce, {
               interrupt: true,
@@ -209,21 +211,21 @@ export function GameScreen() {
             }, 2200);
 
             // (3) simbolo — dopo la vincita
-            if (targetCard.symbol) {
+            if (revealedCard.symbol) {
               const symPhrase =
-                targetCard.symbol === "cambioGiro"
-                  ? `Evviva! ${targetCard.color.name} ha trovato Cambio giro!`
-                  : `Complimenti! ${targetCard.color.name} ha trovato Copri 2!`;
+                revealedCard.symbol === "cambioGiro"
+                  ? `Evviva! ${revealedCard.color.name} ha trovato Cambio giro!`
+                  : `Complimenti! ${revealedCard.color.name} ha trovato Copri 2!`;
               setTimeout(() => {
                 speak(symPhrase, { interrupt: false });
               }, 4400);
             }
-          } else if (targetCard.symbol) {
+          } else if (revealedCard.symbol) {
             // nessuna vincita ma c'è il simbolo → dopo il numero+colore
             const symPhrase =
-              targetCard.symbol === "cambioGiro"
-                ? `Evviva! ${targetCard.color.name} ha trovato Cambio giro!`
-                : `Complimenti! ${targetCard.color.name} ha trovato Copri 2!`;
+              revealedCard.symbol === "cambioGiro"
+                ? `Evviva! ${revealedCard.color.name} ha trovato Cambio giro!`
+                : `Complimenti! ${revealedCard.color.name} ha trovato Copri 2!`;
             setTimeout(() => {
               speak(symPhrase, { interrupt: false });
             }, 2200);
@@ -246,21 +248,23 @@ export function GameScreen() {
       e.preventDefault();
       const n = parseInt(inputValue, 10);
       if (Number.isNaN(n)) return;
+      if (!canPlay) return;
       callNumber(n);
       setInputValue("");
       if (sound.sfxEnabled) playClick();
     },
-    [inputValue, callNumber, sound.sfxEnabled],
+    [inputValue, callNumber, sound.sfxEnabled, canPlay],
   );
 
   // handler click su card (per modalità bonus)
   const handleCardClick = useCallback(
     (card: CardType) => {
+      if (!canPlay) return;
       if (changeColorMode) {
         setPendingChangeColorCardId(card.id);
         if (sound.sfxEnabled) playClick();
       } else if (copri2Mode) {
-        const prevAvailable = useGameStore.getState().copri2Available;
+        const prevAvailable = gameApi.getState().copri2Available;
         applyCopri2(card.id);
         if (sound.sfxEnabled) playSymbol();
         // resta in modalità copri2 finché ci sono coperture disponibili;
@@ -270,7 +274,7 @@ export function GameScreen() {
         }
       }
     },
-    [changeColorMode, copri2Mode, applyCopri2, sound.sfxEnabled],
+    [changeColorMode, copri2Mode, applyCopri2, sound.sfxEnabled, canPlay, gameApi],
   );
 
   if (!config) return null;
@@ -346,13 +350,13 @@ export function GameScreen() {
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 placeholder="N°"
-                disabled={isSpinning}
-                autoFocus
+                disabled={isSpinning || !canPlay}
+                autoFocus={!online}
                 className="input-arcade w-28 sm:w-36 py-2.5 px-3 rounded-lg text-xl"
               />
               <button
                 type="submit"
-                disabled={isSpinning || !inputValue}
+                disabled={isSpinning || !inputValue || !canPlay}
                 className="btn-arcade-lime px-5 py-2.5 rounded-lg text-xs sm:text-sm"
               >
                 GIRA!
@@ -361,6 +365,7 @@ export function GameScreen() {
           </div>
 
           <BonusBar
+            disabled={!canPlay}
             changeColorMode={changeColorMode}
             setChangeColorMode={setChangeColorMode}
             copri2Mode={copri2Mode}
@@ -387,8 +392,8 @@ export function GameScreen() {
                 isCharging={isCharging && spinTargetId === card.id}
                 isSpinning={isSpinning}
                 spotlightIndex={spotlightIndex}
-                changeColorMode={changeColorMode}
-                copri2Mode={copri2Mode}
+                changeColorMode={canPlay && changeColorMode}
+                copri2Mode={canPlay && copri2Mode}
                 onCardClick={handleCardClick}
               />
             ))}
