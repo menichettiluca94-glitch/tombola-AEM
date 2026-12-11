@@ -40,6 +40,7 @@ export async function POST(req:Request){
   if(x.kind==="guest"){
    if(x.command){
     const p=x.command;
+    if(old.acks[playerId]?.id===p.id)return response({game:old.game,me:playerId,ack:old.acks[playerId]});
     if(!uuid.test(String(p.id))||!GAME_COLORS.some(c=>c.key===p.color))return response({error:"Comando non valido"},400);
     const registered=old.game.players.find(p=>p.id===playerId);
     if(p.request?.kind==="join"){
