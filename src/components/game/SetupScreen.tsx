@@ -318,16 +318,16 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
         </motion.section>
 
         <section className="arcade-panel rounded-xl p-4 sm:p-5 md:p-6 flex flex-col gap-5 min-w-0">
-          <h2 className="font-display neon-gold text-lg sm:text-xl">TOMBOLA CLASSICA</h2>
-          <p className="text-muted-foreground">La tombola tradizionale, con cartelle digitali direttamente sul telefono.</p>
+          <h2 className="font-display neon-gold text-lg sm:text-xl">TOMBOLA MULTICOLOR</h2>
+          <p className="text-muted-foreground">La tombola aziendale: 90 numeri, cartelle colorate casuali e vincite a punti.</p>
           <div className="grid grid-cols-9 gap-1 mx-auto w-full max-w-md" aria-hidden="true">
-            {[3,0,24,0,42,0,67,0,88,0,14,0,35,0,56,0,75,89,8,19,29,0,49,59,0,0,0].map((n,i)=><div key={i} className="aspect-square rounded border border-border flex items-center justify-center text-xl" style={{background:n?"#fff1cf":"var(--arcade-panel)",color:"#16251c"}}>{n||""}</div>)}
+            {[3,0,24,0,42,0,67,0,88,0,14,0,35,0,56,0,75,89,8,19,29,0,49,59,0,0,0].map((n,i)=><div key={i} className="aspect-square rounded border border-border flex items-center justify-center text-xl" style={{background:n?GAME_COLORS[i%GAME_COLORS.length].hex:"var(--arcade-panel)",color:n?GAME_COLORS[i%GAME_COLORS.length].textOnColor:"inherit"}}>{n||""}</div>)}
           </div>
           <div className="space-y-2 bg-black/30 border border-border rounded-lg p-4">
-            <p>• Cartella personale da 15 numeri</p><p>• Accesso tramite QR code</p><p>• Estrazione da 1 a 90</p><p>• Vincite automatiche, fino alla tombola</p>
+            <p>• Cartella da 15 numeri con colori casuali</p><p>• Accesso tramite QR code</p><p>• Estrazione numero e colore da 1 a 90</p><p>• Numero + colore: 2 punti · solo numero: 1 punto</p>
           </div>
           <p className="neon-cyan">Tema selezionato: {THEMES[themeId].name}</p>
-          <a href={"/classica?theme="+encodeURIComponent(themeId)} className="btn-arcade-lime w-full min-h-[64px] px-3 py-3 rounded-lg text-xs sm:text-sm flex items-center justify-center text-center mt-auto">AVVIA TOMBOLA CLASSICA</a>
+          <a href={"/classica?theme="+encodeURIComponent(themeId)} className="btn-arcade-lime w-full min-h-[64px] px-3 py-3 rounded-lg text-xs sm:text-sm flex items-center justify-center text-center mt-auto">AVVIA TOMBOLA MULTICOLOR</a>
         </section>
         </div>
         <Dialog open={instructionsOpen} onOpenChange={setInstructionsOpen}>
@@ -401,13 +401,13 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
               </Step>
             </ol>
             <h3 className="font-display neon-cyan text-sm mt-5">COLORATA ONLINE</h3>
-            <p>Crea una sala, mostra il QR, lascia scegliere ai giocatori nome e colore. Avvia con almeno due giocatori: soltanto il partecipante di turno può scegliere un numero o usare i bonus. Mantieni aperto il tabellone del presentatore.</p>
-            <h3 className="font-display neon-gold text-sm mt-5">TOMBOLA CLASSICA</h3>
+            <p>Crea una sala, mostra il QR, lascia scegliere ai giocatori nome e colore. Avvia quando tutti i giocatori previsti sono collegati: soltanto il partecipante di turno può scegliere un numero o usare i bonus. Mantieni aperto il tabellone del presentatore.</p>
+            <h3 className="font-display neon-gold text-sm mt-5">TOMBOLA MULTICOLOR</h3>
             <ol className="space-y-3">
               <Step n={1} title="Crea partita">Il presentatore crea una sala e mostra il QR code.</Step>
-              <Step n={2} title="Accedi">I giocatori scansionano il QR e inseriscono il nome per ricevere una cartella. Al primo numero le iscrizioni si chiudono.</Step>
-              <Step n={3} title="Estrazione">Il presentatore estrae i numeri; le cartelle si aggiornano automaticamente.</Step>
-              <Step n={4} title="Vincite">Ambo, terno, quaterna e cinquina sulla stessa riga; tombola con tutti i 15 numeri. Il sistema annuncia i vincitori e il prossimo premio.</Step>
+              <Step n={2} title="Accedi">I giocatori inseriscono il nome e ricevono 15 numeri con colori casuali. Al primo numero le iscrizioni si chiudono.</Step>
+              <Step n={3} title="Estrazione">Il presentatore estrae numero e colore. Numero corretto = 1 punto; anche colore corretto = 2 punti.</Step>
+              <Step n={4} title="Vincite">Ambo, terno, quaterna e cinquina a 2, 3, 4 e 5 punti sulla stessa riga; tombola a 15 punti sulla cartella. Le soglie sono configurabili prima dell’estrazione.</Step>
               <Step n={5} title="Fine">La sessione è temporanea: il presentatore deve tenere aperta la pagina.</Step>
             </ol>
           <button type="button" className="btn-arcade-lime px-4 py-3 rounded-lg text-xs" onClick={()=>setInstructionsOpen(false)}>Chiudi istruzioni</button>
