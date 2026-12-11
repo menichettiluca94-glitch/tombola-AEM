@@ -14,7 +14,7 @@ import {
   playClick,
   unlockAudio,
 } from "@/lib/sound/audio";
-import { isVoiceSupported, speak } from "@/lib/sound/voice";
+import { isVoiceSupported, speak, stopSpeaking } from "@/lib/sound/voice";
 import { Card } from "./Card";
 import { GameHeader } from "./GameHeader";
 import { BonusBar } from "./BonusBar";
@@ -60,6 +60,24 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
   const [inputValue, setInputValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const announcementTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  // Annulla gli annunci rimasti in coda quando si esce dalla partita.
+  useEffect(() => {
+    return () => {
+      announcementTimers.current.forEach(clearTimeout);
+      announcementTimers.current = [];
+      stopSpeaking();
+    };
+  }, []);
+
+  const scheduleAnnouncement = (callback: () => void, delay: number) => {
+    const timer = setTimeout(() => {
+      announcementTimers.current = announcementTimers.current.filter((t) => t !== timer);
+      callback();
+    }, delay);
+    announcementTimers.current.push(timer);
+  };
 
   const callNumber = useGameViewStore((s) => s.callNumber);
 
@@ -169,8 +187,8 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
         const newWin = stAfter.lastWin;
 
         if (revealedCard.symbol && st.sound.sfxEnabled) {
-          setTimeout(() => playSymbol(), 400);
-          setTimeout(() => {
+          scheduleAnnouncement(() => playSymbol(), 400);
+          scheduleAnnouncement(() => {
             setSymbolPopup({
               kind: revealedCard.symbol!,
               cardNumber: targetCard.number,
@@ -184,7 +202,7 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
         // 2) tipo di vincita (se ambo/terna/..., dopo il numero)
         // 3) simbolo bonus (se presente, dopo la vincita)
         if (st.sound.voiceEnabled && isVoiceSupported()) {
-          setTimeout(() => {
+          scheduleAnnouncement(() => {
             const fraseVoce = smorfiaInfo
               ? `Numero ${targetCard.number}, ${smorfiaInfo.significato}! Colore: ${revealedCard.color.name}!`
               : `Numero ${targetCard.number}: ${revealedCard.color.name}!`;
@@ -206,7 +224,7 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
               newWin.level === "tombola"
                 ? `${subject} ha fatto TOMBOLA! Che leggenda!`
                 : `${subject} ha fatto ${WIN_LABELS[newWin.level]}!`;
-            setTimeout(() => {
+            scheduleAnnouncement(() => {
               speak(winPhrase, { interrupt: false });
             }, 2200);
 
@@ -216,7 +234,7 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
                 revealedCard.symbol === "cambioGiro"
                   ? `Evviva! ${revealedCard.color.name} ha trovato Cambio giro!`
                   : `Complimenti! ${revealedCard.color.name} ha trovato Copri 2!`;
-              setTimeout(() => {
+              scheduleAnnouncement(() => {
                 speak(symPhrase, { interrupt: false });
               }, 4400);
             }
@@ -226,7 +244,7 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
               revealedCard.symbol === "cambioGiro"
                 ? `Evviva! ${revealedCard.color.name} ha trovato Cambio giro!`
                 : `Complimenti! ${revealedCard.color.name} ha trovato Copri 2!`;
-            setTimeout(() => {
+            scheduleAnnouncement(() => {
               speak(symPhrase, { interrupt: false });
             }, 2200);
           }
