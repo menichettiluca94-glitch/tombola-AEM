@@ -61,7 +61,7 @@ export async function POST(req: Request) {
       return reply({ ok: true });
     }
 
-    if (!old || Date.now() - old.updated > 120000)
+    if (!old || (!old.round.closed && Date.now() - old.updated > 120000))
       return reply(
         { error: "Sala scaduta o presentatore non disponibile" },
         404,
@@ -84,7 +84,8 @@ export async function POST(req: Request) {
 
       if (state.players.length > 100)
         return reply({ error: "Sala piena" }, 400);
-      if (write) await cache.set(key, state, { ttl: 120 });
+      // La classifica finale resta disponibile per 15 minuti dopo la chiusura.
+      if (write) await cache.set(key, state, { ttl: state.round.closed ? 900 : 120 });
 
       // Le richieste di iscrizione occupano slot indipendenti.
       // In caso di collisione il giocatore riprova fino alla conferma.
