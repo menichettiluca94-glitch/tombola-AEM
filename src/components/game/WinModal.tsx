@@ -1,17 +1,17 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useGameStore } from "@/hooks/game/useGameStore";
+import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { WIN_LABELS } from "@/lib/game/constants";
 import { Trophy, X, BookOpen } from "lucide-react";
 
 
 export function WinModal() {
-  const lastWin = useGameStore((s) => s.lastWin);
-  const dismiss = useGameStore((s) => s.dismissLastWin);
-  const config = useGameStore((s) => s.config);
-  const smorfiaList = useGameStore(s => s.smorfiaList);
-  const calledNumbers = useGameStore((s) => s.calledNumbers);
+  const lastWin = useGameViewStore((s) => s.lastWin);
+  const dismiss = useGameViewStore((s) => s.dismissLastWin);
+  const config = useGameViewStore((s) => s.config);
+  const smorfiaList = useGameViewStore(s => s.smorfiaList);
+  const calledNumbers = useGameViewStore((s) => s.calledNumbers);
 
   const lastCalled =
     calledNumbers.length > 0 ? calledNumbers[calledNumbers.length - 1] : null;
