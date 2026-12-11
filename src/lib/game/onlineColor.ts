@@ -2,17 +2,17 @@ import { GAME_COLORS } from "./constants";
 import { createDeck, detectWin, wonLevelsForColor, pickRandomAvailableNumber, findCoveredCardOfColor } from "./distribution";
 import type { Card, GameColor, ThemeId, WinEvent } from "./types";
 export type OnlinePlayer = { id:string; name:string; color:GameColor; connected:boolean };
-export type OnlineGame = { theme:ThemeId; phase:"lobby"|"playing"|"finished"; players:OnlinePlayer[]; cards:Card[]; turn:number; direction:1|-1; wins:WinEvent[]; last:number|null; revision:number; bonus:Record<string,{cover:number;reverse:number}> };
+export type OnlineGame = { theme:ThemeId; capacity:number; phase:"lobby"|"playing"|"finished"; players:OnlinePlayer[]; cards:Card[]; turn:number; direction:1|-1; wins:WinEvent[]; last:number|null; revision:number; bonus:Record<string,{cover:number;reverse:number}> };
 export type OnlineAction = {kind:"draw";number:number}|{kind:"random"}|{kind:"reverse"}|{kind:"cover";number:number}|{kind:"swap";number:number;color:string};
 export type PublicGame = Omit<OnlineGame,"cards"|"players"> & {cards:{number:number;revealed:boolean;color?:GameColor;symbol?:Card["symbol"]}[];players:OnlinePlayer[]};
-export function initialGame(theme:ThemeId="arcadeScuro"):OnlineGame {
- return {theme,phase:"lobby",players:[],cards:[],turn:0,direction:1,wins:[],last:null,revision:0,bonus:{}};
+export function initialGame(theme:ThemeId="arcadeScuro",capacity=2):OnlineGame {
+ return {theme,capacity:Number.isInteger(capacity)&&capacity>=2&&capacity<=10?capacity:2,phase:"lobby",players:[],cards:[],turn:0,direction:1,wins:[],last:null,revision:0,bonus:{}};
 }
 export function publicGame(g:OnlineGame):PublicGame {
  return {...g,cards:g.cards.map(c=>c.revealed?{number:c.number,revealed:true,color:c.color,symbol:c.symbol}:{number:c.number,revealed:false})};
 }
 export function start(g:OnlineGame):OnlineGame {
- if(g.phase!=="lobby"||g.players.length<2||g.players.length>10||g.players.some(p=>!p.connected))return g;
+ if(g.phase!=="lobby"||g.players.length!==g.capacity||g.players.some(p=>!p.connected))return g;
  const players=[...g.players].sort((a,b)=>GAME_COLORS.findIndex(c=>c.key===a.color.key)-GAME_COLORS.findIndex(c=>c.key===b.color.key));
  const cards=createDeck(players.length).map(c=>({...c,color:players[GAME_COLORS.findIndex(x=>x.key===c.color.key)].color}));
  return {...g,players,cards,phase:"playing",turn:0,bonus:Object.fromEntries(players.map(p=>[p.id,{cover:0,reverse:0}])),revision:g.revision+1};
