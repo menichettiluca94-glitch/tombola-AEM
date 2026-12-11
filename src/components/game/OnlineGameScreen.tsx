@@ -38,5 +38,5 @@ export function OnlineGameScreen(props:Props){
    queued.current=g;store.setState({isSpinning:true,spinTargetId:String(g.last)});
   }else apply(g);
  },[props.game]);
- return <GameViewContext.Provider value={store}><GameScreen online canPlay={props.canPlay}/></GameViewContext.Provider>;
+ return <GameViewContext.Provider value={store}><GameScreen online canPlay={props.canPlay} identity={props.host?undefined:props.game.players.find(p=>p.id===props.me)}/></GameViewContext.Provider>;
 }
