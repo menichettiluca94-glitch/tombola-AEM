@@ -21,6 +21,7 @@ export default function OnlineColor(){
  const [name,setName]=useState(""),[color,setColor]=useState(""),[me,setMe]=useState(""),[status,setStatus]=useState(""),[busy,setBusy]=useState(false),[connected,setConnected]=useState(false);
  const [voice,setVoice]=useState(true);
  const current=useRef<OnlineGame>(initialGame()),token=useRef(""),secret=useRef(""),ack=useRef<Record<string,Ack>>({}),seen=useRef<Record<string,number>>({});
+ const wakeGuest=useRef<()=>void>(()=>{});
  const pending=useRef<{id:string;color:string;request:Command["request"]}|null>(null),lastHeartbeat=useRef(0),dirty=useRef(true);
  useEffect(()=>{
   const p=new URLSearchParams(location.search),fragment=new URLSearchParams(location.hash.slice(1)),id=(p.get("room")||fragment.get("room")||"").trim(),t=THEME_LIST.find(x=>x.id===(p.get("theme")||fragment.get("theme")));
@@ -70,7 +71,7 @@ export default function OnlineColor(){
     const out=await api({kind:"host",room,secret:secret.current,...(write?{game:publicGame(current.current),acks:ack.current}:{})});
     if(stopped)return;if(write)lastWrite=Date.now();processCommands(out.commands??[]);setStatus("Sala aperta");
    }catch(e){dirty.current=true;if(!stopped)setStatus(String(e));}
-   if(!stopped)timer=setTimeout(poll,1200);
+   if(!stopped)timer=setTimeout(poll,dirty.current?0:750);
   }
   void poll();return()=>{stopped=true;clearTimeout(timer);};
  },[room,guest]);
@@ -80,8 +81,10 @@ export default function OnlineColor(){
  }
  useEffect(()=>{
   if(!guest||!connected||!room)return;
-  let stopped=false,timer:ReturnType<typeof setTimeout>,failures=0;
+  let stopped=false,timer:ReturnType<typeof setTimeout>,failures=0,running=false;
+  wakeGuest.current=()=>{if(!stopped&&!running){clearTimeout(timer);void poll();}};
   async function poll(){
+   if(stopped||running)return;running=true;
    try{
     const cmd=pending.current;const out=await api({kind:"guest",room,token:token.current,...(cmd?{command:cmd}:{})});
     if(stopped)return;failures=0;
@@ -90,12 +93,13 @@ export default function OnlineColor(){
     const p=out.game?.players.find(p=>p.id===out.me);
     if(p&&!pending.current&&Date.now()-lastHeartbeat.current>12000){lastHeartbeat.current=Date.now();pending.current={id:crypto.randomUUID(),color:p.color.key,request:{kind:"heartbeat"}};}
    }catch(e){if(stopped)return;if(pending.current?.request.kind==="join"&&String(e).includes("Colore occupato")){pending.current=null;setBusy(false);setStatus(String(e));}failures++;setStatus(String(e));if(failures>=3){pending.current=null;setBusy(false);setConnected(false);return;}}
-   if(!stopped)timer=setTimeout(poll,1000);
+   running=false;
+   if(!stopped)timer=setTimeout(poll,pending.current?350:750);
   }
-  void poll();return()=>{stopped=true;clearTimeout(timer);};
+  void poll();return()=>{stopped=true;clearTimeout(timer);wakeGuest.current=()=>{};};
  },[guest,connected,room]);
- async function join(){if(busy||!connected||!name.trim()||!color)return;setBusy(true);pending.current={id:crypto.randomUUID(),color,request:{kind:"join",name}};setStatus("Iscrizione in corso…");}
- function send(action:OnlineAction){const p=game.players.find(p=>p.id===me);if(!p||!connected||pending.current?.request.kind==="action")return;pending.current={id:crypto.randomUUID(),color:p.color.key,request:{kind:"action",action,revision:game.revision}};}
+ async function join(){if(busy||!connected||!name.trim()||!color)return;setBusy(true);pending.current={id:crypto.randomUUID(),color,request:{kind:"join",name}};setStatus("Iscrizione in corso…");wakeGuest.current();}
+ function send(action:OnlineAction){const p=game.players.find(p=>p.id===me);if(!p||!connected||pending.current?.request.kind==="action")return;pending.current={id:crypto.randomUUID(),color:p.color.key,request:{kind:"action",action,revision:game.revision}};wakeGuest.current();}
  const player=game.players.find(p=>p.id===me),turn=game.players[game.turn],mine=guest&&connected&&game.phase==="playing"&&turn?.id===me&&!!player;
  const available=GAME_COLORS.filter(c=>!game.players.some(p=>p.color.key===c.key));
  if(game.phase!=="lobby"&&(!guest||player)){
