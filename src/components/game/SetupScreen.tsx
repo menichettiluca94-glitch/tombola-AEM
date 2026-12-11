@@ -326,7 +326,6 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
           <div className="space-y-2 bg-black/30 border border-border rounded-lg p-4">
             <p>• Cartella da 15 numeri con colori casuali</p><p>• Accesso tramite QR code</p><p>• Estrazione numero e colore da 1 a 90</p><p>• Numero + colore: 2 punti · solo numero: 1 punto</p>
           </div>
-          <p className="neon-cyan">Tema selezionato: {THEMES[themeId].name}</p>
           <a href={"/multicolor?theme="+encodeURIComponent(themeId)} className="btn-arcade-lime w-full min-h-[64px] px-3 py-3 rounded-lg text-xs sm:text-sm flex items-center justify-center text-center mt-auto">AVVIA TOMBOLA MULTICOLOR</a>
         </section>
         </div>
