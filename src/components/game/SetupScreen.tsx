@@ -97,7 +97,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
     <div className="min-h-screen flex flex-col">
       <main className="flex-1 flex flex-col items-center justify-start px-3 sm:px-4 py-5 md:py-8">
         <header className="w-full max-w-6xl mb-5">
-          <div className="flex justify-end flex-wrap gap-2">
+          <div className="flex items-center justify-center flex-wrap gap-2 sm:gap-3">
             {/* CONTROLLI AUDIO */}
             <button
               type="button"
@@ -158,7 +158,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
               Istruzioni
             </button>
           </div>
-          <h1 className="font-display logo-pulse text-3xl sm:text-5xl md:text-6xl text-center neon-pink mt-3">TOMBOLA AEM</h1>
+          <h1 className="font-display logo-pulse text-3xl sm:text-5xl md:text-6xl text-center neon-pink mt-8 sm:mt-12">TOMBOLA AEM</h1>
           <p className="text-center text-muted-foreground mt-3">Scegli il tema e la modalità di gioco</p>
         </header>
           {/* TEMA — SELECT */}
