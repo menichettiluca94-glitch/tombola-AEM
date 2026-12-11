@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useGameStore } from "@/hooks/game/useGameStore";
+import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { GAME_COLORS } from "@/lib/game/constants";
 import { cn } from "@/lib/utils";
 import { Dices, Shuffle, ShieldX, Repeat, X } from "lucide-react";
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 interface BonusBarProps {
+  disabled?: boolean;
   changeColorMode: boolean;
   setChangeColorMode: (v: boolean) => void;
   copri2Mode: boolean;
@@ -24,6 +25,7 @@ interface BonusBarProps {
 }
 
 export function BonusBar({
+  disabled = false,
   changeColorMode,
   setChangeColorMode,
   copri2Mode,
@@ -31,15 +33,16 @@ export function BonusBar({
   pendingChangeColorCardId,
   setPendingChangeColorCardId,
 }: BonusBarProps) {
-  const pickRandom = useGameStore((s) => s.pickRandom);
-  const applyChangeColor = useGameStore((s) => s.applyChangeColor);
-  const applyCopri2 = useGameStore((s) => s.applyCopri2);
-  const copri2Available = useGameStore((s) => s.copri2Available);
-  const reverseTurn = useGameStore((s) => s.reverseTurn);
-  const cambioGiroAvailable = useGameStore((s) => s.cambioGiroAvailable);
-  const config = useGameStore((s) => s.config);
-  const isSpinning = useGameStore((s) => s.isSpinning);
-  const cards = useGameStore((s) => s.cards);
+  const pickRandom = useGameViewStore((s) => s.pickRandom);
+  const applyChangeColor = useGameViewStore((s) => s.applyChangeColor);
+  const applyCopri2 = useGameViewStore((s) => s.applyCopri2);
+  const copri2Available = useGameViewStore((s) => s.copri2Available);
+  const reverseTurn = useGameViewStore((s) => s.reverseTurn);
+  const cambioGiroAvailable = useGameViewStore((s) => s.cambioGiroAvailable);
+  const config = useGameViewStore((s) => s.config);
+  const spinning = useGameViewStore((s) => s.isSpinning);
+  const isSpinning = spinning || disabled;
+  const cards = useGameViewStore((s) => s.cards);
 
   const [selectedCardForChange, setSelectedCardForChange] = useState<
     string | null
@@ -137,7 +140,7 @@ export function BonusBar({
       </button>
 
       {/* MENU CAMBIA COLORE: quando una card è stata selezionata */}
-      {changeColorMode && pendingChangeColorCardId && (
+      {!disabled && changeColorMode && pendingChangeColorCardId && (
         <DropdownMenu open modal={false}>
           <DropdownMenuTrigger asChild>
             <button className="btn-arcade-lime px-3 py-2 rounded-lg text-xs sm:text-sm flex items-center gap-1.5">
@@ -214,6 +217,6 @@ export function BonusBar({
 
 // Helper esposto per consentire al GameScreen di applicare copri2
 export function useCopri2Applier() {
-  const applyCopri2 = useGameStore((s) => s.applyCopri2);
+  const applyCopri2 = useGameViewStore((s) => s.applyCopri2);
   return applyCopri2;
 }
