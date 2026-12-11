@@ -23,10 +23,13 @@ import {
   pickRandomAvailableNumber,
   wonLevelsForColor,
 } from "@/lib/game/distribution";
+import { SMORFIA } from "@/lib/game/smorfia";
 import { randomMockeryMessage } from "@/lib/game/mockery";
 
 interface GameActions {
   _hydrated: boolean;
+  smorfiaList: typeof SMORFIA;
+  updateSmorfiaItem: (id: number, significato: string, descrizione: string) => void;
   turnIndex: number;
   turnDirection: 1 | -1;
   reverseTurn: () => void;
@@ -54,9 +57,10 @@ type Store = GameState & GameActions;
 
 const initialSound = { sfxEnabled: true, musicEnabled: false, voiceEnabled: true };
 
-const initialState: GameState & { _hydrated: boolean; turnIndex: number; turnDirection: 1 | -1 } = {
+const initialState: GameState & { _hydrated: boolean; turnIndex: number; turnDirection: 1 | -1; smorfiaList: typeof SMORFIA } = {
   ...{ phase: "setup", config: null, cards: [], calledNumbers: [], wins: [], lastWin: null, error: null, copri2Available: 0, cambioGiroAvailable: 0, isSpinning: false, spinTargetId: null, sound: initialSound } as GameState,
   _hydrated: false,
+  smorfiaList: SMORFIA,
   turnIndex: 0,
   turnDirection: 1,
 };
@@ -66,6 +70,7 @@ export const useGameStore = create<Store>()(
     (set, get) => ({
       ...initialState,
 
+      updateSmorfiaItem: (id, significato, descrizione) => set(s => ({smorfiaList:{...s.smorfiaList,[id]:{significato,descrizione}}})),
       startGame: (configInput) => {
         const { cardsPerColor, total } = getDistribution(configInput.playerCount);
         const colors = GAME_COLORS.slice(0, configInput.playerCount);
@@ -281,7 +286,7 @@ export const useGameStore = create<Store>()(
       },
 
       resetAll: () => {
-        set({ ...initialState, sound: get().sound, _hydrated: true });
+        set({ ...initialState, sound: get().sound, smorfiaList: get().smorfiaList, _hydrated: true });
       },
 
       setTheme: (themeId) => {
@@ -314,6 +319,7 @@ export const useGameStore = create<Store>()(
         config: s.config,
         cards: s.cards,
         calledNumbers: s.calledNumbers,
+        smorfiaList: s.smorfiaList,
         turnIndex: s.turnIndex,
         turnDirection: s.turnDirection,
         wins: s.wins,

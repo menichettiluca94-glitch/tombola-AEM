@@ -17,7 +17,7 @@ import {
   ListOrdered,
 } from "lucide-react";
 
-export function SetupScreen() {
+export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void }) {
   const startGame = useGameStore((s) => s.startGame);
   const hasSavedGame = useGameStore(
     (s) => s.phase === "playing" && s.config !== null && s.cards.length > 0,
@@ -67,7 +67,7 @@ export function SetupScreen() {
     <div className="min-h-screen flex flex-col">
       <main className="flex-1 flex flex-col items-center justify-start px-3 sm:px-4 py-5 md:py-8">
         <header className="w-full max-w-6xl mb-5">
-          <div className="flex justify-end"><button type="button" className="btn-arcade px-3 py-2 rounded-lg text-xs flex items-center gap-2" onClick={()=>setInstructionsOpen(true)}><ListOrdered className="w-4 h-4"/> Istruzioni</button></div>
+          <div className="flex justify-end flex-wrap gap-2"><button type="button" className="btn-arcade px-3 py-2 rounded-lg text-xs" onClick={onNavigateToEdit}>Modifica Smorfia</button><button type="button" className="btn-arcade px-3 py-2 rounded-lg text-xs flex items-center gap-2" onClick={()=>setInstructionsOpen(true)}><ListOrdered className="w-4 h-4"/> Istruzioni</button></div>
           <h1 className="font-display logo-pulse text-3xl sm:text-5xl md:text-6xl text-center neon-pink mt-3">TOMBOLA AEM</h1>
           <p className="text-center text-muted-foreground mt-3">Scegli il tema e la modalità di gioco</p>
         </header>
