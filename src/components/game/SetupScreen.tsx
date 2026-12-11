@@ -275,6 +275,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
                     </span>
                     <input
                       type="text"
+                      style="width:10px"
                       maxLength={18}
                       placeholder={`Giocatore ${i + 1}`}
                       value={names[i]}
