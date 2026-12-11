@@ -206,6 +206,9 @@ export function startMusic(): void {
     musicGain.gain.value = 0.05;
     musicGain.connect(c.destination);
   }
+  // Ripristina il volume anche dopo uno stop con fade out.
+  musicGain.gain.cancelScheduledValues(c.currentTime);
+  musicGain.gain.setValueAtTime(0.05, c.currentTime);
   musicStep = 0;
   const stepMs = 200; // ~120 bpm con semicrome
   musicTimer = setInterval(() => {
