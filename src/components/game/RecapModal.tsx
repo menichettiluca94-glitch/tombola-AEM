@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useGameStore } from "@/hooks/game/useGameStore";
+import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { GAME_COLORS, WIN_LABELS, WIN_THRESHOLDS } from "@/lib/game/constants";
 import { countRevealedForColor, totalForColor } from "@/lib/game/distribution";
 import { BarChart3, Trophy, X } from "lucide-react";
@@ -15,10 +15,10 @@ export function RecapModal({
   open: boolean;
   onOpenChange: (v: boolean) => void;
 }) {
-  const cards = useGameStore((s) => s.cards);
-  const config = useGameStore((s) => s.config);
-  const wins = useGameStore((s) => s.wins);
-  const calledNumbers = useGameStore((s) => s.calledNumbers);
+  const cards = useGameViewStore((s) => s.cards);
+  const config = useGameViewStore((s) => s.config);
+  const wins = useGameViewStore((s) => s.wins);
+  const calledNumbers = useGameViewStore((s) => s.calledNumbers);
 
   // chiudi con ESC
   useEffect(() => {
