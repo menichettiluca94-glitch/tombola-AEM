@@ -2,6 +2,8 @@
 import {useEffect,useRef,useState} from "react";
 import {QRCodeCanvas} from "qrcode.react";
 import Link from "next/link";
+import { useGameStore } from "@/hooks/game/useGameStore";
+import { stopSpeaking } from "@/lib/sound/voice";
 import {GAME_COLORS,THEME_LIST,applyThemeVars} from "@/lib/game/constants";
 import {initialGame,publicGame,start,act,type OnlineGame,type PublicGame,type OnlineAction} from "@/lib/game/onlineColor";
 import {OnlineGameScreen} from "@/components/game/OnlineGameScreen";
@@ -103,13 +105,13 @@ export default function OnlineColor(){
  const player=game.players.find(p=>p.id===me),turn=game.players[game.turn],mine=guest&&connected&&game.phase==="playing"&&turn?.id===me&&!!player;
  const available=GAME_COLORS.filter(c=>!game.players.some(p=>p.color.key===c.key));
  if(game.phase!=="lobby"&&(!guest||player)){
- return <><OnlineGameScreen game={game} me={me} canPlay={mine} host={!guest} send={send} onExit={()=>{location.href="/";}} onRestart={()=>{if(!guest){const g=current.current;publish(start({...g,phase:"lobby",wins:[],last:null,cards:[]}));}}}/>
+ return <><OnlineGameScreen game={game} me={me} canPlay={mine} host={!guest} send={send} onExit={()=>{stopSpeaking();useGameStore.getState().resetAll();location.href="/";}} onRestart={()=>{if(!guest){const g=current.current;publish(start({...g,phase:"lobby",wins:[],last:null,cards:[]}));}}}/>
  {guest&&!connected&&<div className="fixed bottom-3 right-3 z-[10000] arcade-panel p-3 rounded"><p>{status}</p><button className={btn} disabled={busy} onClick={()=>connect()}>Ricollegati</button></div>}
  {!guest&&turn&&!turn.connected&&game.phase==="playing"&&<button className="fixed bottom-3 right-3 z-50 btn-arcade p-3 rounded" onClick={()=>{const g=current.current;if(!g.players[g.turn]?.connected)publish({...g,turn:(g.turn+g.direction+g.players.length)%g.players.length,revision:g.revision+1});}}>Salta disconnesso</button>}
  </>;
  }
  return <main className="max-w-6xl mx-auto p-4 sm:p-8 space-y-4">
- <header className="flex flex-wrap justify-between items-center gap-3"><Link href="/" className="neon-cyan">← Home</Link><h1 className="font-display neon-pink text-lg sm:text-2xl">TOMBOLA COLORATA ONLINE</h1></header>
+ <header className="flex flex-wrap justify-between items-center gap-3"><Link href="/" className="neon-cyan" onClick={()=>{stopSpeaking();useGameStore.getState().resetAll();}}>← Home</Link><h1 className="font-display neon-pink text-lg sm:text-2xl">TOMBOLA COLORATA ONLINE</h1></header>
  {!ready?<p>Caricamento…</p>:<section className="arcade-panel rounded-xl p-4 space-y-4">
  <p role="status">{status}</p>{guest&&<p className="text-sm break-all">Codice sala: {room}</p>}{guest&&!connected&&<><p className="text-sm text-muted-foreground">La sala comunica tramite HTTPS. Mantieni aperta la pagina del presentatore.</p></>}
  {!guest&&!room&&<button className={btn} disabled={busy} onClick={host}>Crea partita online</button>}
