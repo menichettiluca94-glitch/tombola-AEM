@@ -14,9 +14,10 @@ import {
   VolumeX,
   Mic,
   MicOff,
-  Home,
 } from "lucide-react";
-import { startMusic, stopMusic, isMusicPlaying } from "@/lib/sound/audio";
+import { startMusic, stopMusic } from "@/lib/sound/audio";
+
+import { stopSpeaking } from "@/lib/sound/voice";
 
 interface GameHeaderProps {
   identity?: { name: string; color: import("@/lib/game/types").GameColor };
@@ -70,7 +71,9 @@ export function GameHeader({ onOpenRecap, identity }: GameHeaderProps) {
 
   const handleExit = () => {
     if (confirm("Uscire e tornare al setup? La partita corrente verrà persa.")) {
+      stopSpeaking();
       resetAll();
+      window.scrollTo(0, 0);
     }
   };
 
@@ -81,10 +84,11 @@ export function GameHeader({ onOpenRecap, identity }: GameHeaderProps) {
         <div className="flex items-center gap-2 min-w-0">
           <button
             onClick={handleExit}
-            className="p-2 rounded-lg hover:bg-white/5 transition-colors"
-            title="Torna al setup"
+            type="button"
+            className="neon-cyan shrink-0 whitespace-nowrap text-base"
+            title="Torna alla Home"
           >
-            <Home className="w-4 h-4 neon-pink" />
+            ← Home
           </button>
           <div className="min-w-0">
             <div className="font-display text-sm sm:text-base neon-pink truncate">
