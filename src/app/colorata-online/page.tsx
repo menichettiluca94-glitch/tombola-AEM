@@ -6,7 +6,7 @@ import Link from "next/link";
 import {GAME_COLORS,THEME_LIST,applyThemeVars,WIN_LABELS} from "@/lib/game/constants";
 import {initialGame,publicGame,start,act,type OnlineGame,type PublicGame,type OnlineAction} from "@/lib/game/onlineColor";
 import {useGameStore} from "@/hooks/game/useGameStore";
-import {speak} from "@/lib/sound/voice";
+import {OnlineGameScreen} from "@/components/game/OnlineGameScreen";
 
 // Preserve PeerJS defaults (including its relay configuration) unless a dedicated TURN is configured.
 function peerOptions(relayOnly=false){
@@ -41,7 +41,6 @@ export default function OnlineColor(){
  },[]);
  useEffect(()=>{document.documentElement.dataset.theme=game.theme;applyThemeVars(game.theme);},[game.theme]);
  useEffect(()=>{if(game.wins.length>lastWin.current){lastWin.current=game.wins.length;setAlert(true);}},[game.wins.length]);
- useEffect(()=>{if(game.revision===lastRevision.current)return;lastRevision.current=game.revision;if(!guest&&voice&&game.last!==null){const c=game.cards.find(c=>c.number===game.last);if(c?.revealed)speak("Numero "+c.number+", "+(smorfia?.[c.number]?.significato??"")+". Colore "+c.color?.name,{interrupt:true});}},[game.revision]);
  function publish(next:OnlineGame){
   current.current=next;const snapshot=publicGame(next);setGame(snapshot);
   for(const [c,id] of connections.current)if(c.open)c.send({kind:"state",game:snapshot,me:id} satisfies Response);
@@ -141,6 +140,12 @@ export default function OnlineColor(){
  const player=game.players.find(p=>p.id===me),turn=game.players[game.turn],mine=guest&&connected&&game.phase==="playing"&&turn?.id===me&&!!player;
  const wallet=game.bonus[me]??{cover:0,reverse:0},win=game.wins.at(-1);
  const available=GAME_COLORS.filter(c=>!game.players.some(p=>p.color.key===c.key));
+ if(game.phase!=="lobby"&&(!guest||player)){
+ return <><OnlineGameScreen game={game} me={me} canPlay={mine} host={!guest} send={send} onExit={()=>{location.href="/";}} onRestart={()=>{if(!guest){const g=current.current;publish(start({...g,phase:"lobby",wins:[],last:null,cards:[]}));}}}/>
+ {guest&&!connected&&<div className="fixed bottom-3 right-3 z-[10000] arcade-panel p-3 rounded"><p>{status}</p><button className={btn} disabled={busy} onClick={()=>connect()}>Ricollegati</button></div>}
+ {!guest&&turn&&!turn.connected&&game.phase==="playing"&&<button className="fixed bottom-3 right-3 z-50 btn-arcade p-3 rounded" onClick={()=>{const g=current.current;if(!g.players[g.turn]?.connected)publish({...g,turn:(g.turn+g.direction+g.players.length)%g.players.length,revision:g.revision+1});}}>Salta disconnesso</button>}
+ </>;
+ }
  return <main className="max-w-6xl mx-auto p-4 sm:p-8 space-y-4">
  <header className="flex flex-wrap justify-between items-center gap-3"><Link href="/" className="neon-cyan">← Home</Link><h1 className="font-display neon-pink text-lg sm:text-2xl">TOMBOLA COLORATA ONLINE</h1></header>
  {!ready?<p>Caricamento…</p>:<section className="arcade-panel rounded-xl p-4 space-y-4">
@@ -156,14 +161,6 @@ export default function OnlineColor(){
  <div className="flex flex-wrap gap-2">{game.players.map(p=><span key={p.id} className="px-3 py-1 rounded-full border" style={{background:p.color.hex,color:p.color.textOnColor}}>{p.name} · {p.color.name}{!p.connected?" (offline)":""}</span>)}</div>
  {!guest&&room&&game.phase!=="lobby"&&<div className="flex flex-wrap gap-3"><button className="btn-arcade p-2 rounded text-xs" onClick={()=>setVoice(v=>!v)}>Voce {voice?"ON":"OFF"}</button>{game.phase==="playing"&&<><button className="btn-arcade p-2 rounded text-xs" onClick={()=>{const g=current.current;if(!g.players[g.turn]?.connected&&confirm("Saltare il turno del giocatore disconnesso?"))publish({...g,turn:(g.turn+g.direction+g.players.length)%g.players.length,revision:g.revision+1});}} disabled={!!turn?.connected}>Salta disconnesso</button><button className="btn-arcade p-2 rounded text-xs" onClick={()=>{if(confirm("Terminare la partita?"))publish({...current.current,phase:"finished",revision:current.current.revision+1});}}>Termina</button></>}</div>}
  </section>}
- {game.phase!=="lobby"&&(player||!guest)&&<>
- <section className="arcade-panel p-4 rounded-xl flex flex-wrap items-center justify-between gap-3">
- <div><p className="font-display text-xs neon-gold">{game.phase==="finished"?"PARTITA TERMINATA":mine?"È IL TUO TURNO!":"TURNO DI"}</p>{turn&&game.phase==="playing"&&<p className="text-3xl" style={{color:turn.color.hex}}>{turn.name} · {turn.color.name} {game.direction===1?"↻":"↺"}</p>}{turn&&!turn.connected&&game.phase==="playing"&&<p>In attesa di riconnessione.</p>}</div>
- <div>Ultimo: <span className="neon-gold text-3xl">{game.last??"—"}</span>{game.last!==null&&smorfia?.[game.last]&&<p>{smorfia[game.last].significato}</p>}</div></section>
- {mine&&<section className="arcade-panel p-3 rounded-xl space-y-3"><p>Scegli una casella libera oppure usa un bonus.</p><form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();send({kind:"draw",number:Number(number)});}}><input aria-label="Numero" className="input-arcade w-24 p-2 rounded" type="number" min={1} max={game.cards.length} value={number} onChange={e=>setNumber(e.target.value)} required/><button className={btn}>Gira!</button><button type="button" className={btn} onClick={()=>send({kind:"random"})}>Random</button></form><div className="flex flex-wrap gap-2"><button className={btn} disabled={!wallet.cover} onClick={()=>setMode(mode==="cover"?"draw":"cover")}>Copri 2 ({wallet.cover})</button><button className={btn} disabled={!wallet.reverse} onClick={()=>send({kind:"reverse"})}>Cambio giro ({wallet.reverse})</button><button className={btn} onClick={()=>setMode(mode==="swap"?"draw":"swap")}>Cambia colore</button></div>{mode==="cover"&&<p>Clicca una casella scoperta da coprire.</p>}{mode==="swap"&&<label>Colore di destinazione <select className="bg-black border p-2 rounded" value={swapColor} onChange={e=>setSwapColor(e.target.value)}><option value="">Scegli</option>{game.players.map(p=><option key={p.id} value={p.color.key}>{p.color.name}</option>)}</select> · poi clicca una casella scoperta.</label>}</section>}
- <div className="grid grid-cols-5 sm:grid-cols-10 gap-2">{game.cards.map(c=><button key={c.number} className="aspect-square rounded border font-display text-sm sm:text-lg disabled:cursor-default" style={{background:c.revealed?c.color?.hex:"var(--arcade-panel)",color:c.revealed?c.color?.textOnColor:"var(--arcade-cyan)"}} disabled={!mine||(mode==="draw"?c.revealed:!c.revealed)||(mode==="swap"&&!swapColor)} onClick={()=>send(mode==="cover"?{kind:"cover",number:c.number}:mode==="swap"?{kind:"swap",number:c.number,color:swapColor}:{kind:"draw",number:c.number})}>{c.number}</button>)}</div>
- <section className="arcade-panel p-4 rounded-xl"><h2 className="neon-gold">Progressi</h2>{game.players.map(p=><p key={p.id} style={{color:p.color.hex}}>{p.name}: {game.cards.filter(c=>c.revealed&&c.color?.key===p.color.key).length}/{game.cards.length/game.players.length}</p>)}{game.wins.map(w=><p key={w.id}>{WIN_LABELS[w.level]}: {w.playerName||w.color.name}</p>)}</section>
- </>}
- {alert&&win&&<div className="fixed inset-0 z-[9999] bg-black/80 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Vincita"><div className="arcade-panel p-8 rounded-xl text-center space-y-4"><h2 className="font-display neon-gold text-xl">🏆 {WIN_LABELS[win.level]}</h2><p className="text-3xl">{win.playerName||win.color.name}</p><button className={btn} onClick={()=>setAlert(false)}>Continua</button></div></div>}
+
  </main>;
 }
