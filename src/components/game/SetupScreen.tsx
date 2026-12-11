@@ -497,7 +497,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
               <Step n={2} title="Accedi">I giocatori inseriscono il nome e ricevono 15 numeri con colori casuali. Al primo numero le iscrizioni si chiudono.</Step>
               <Step n={3} title="Estrazione">Il presentatore estrae numero e colore. Numero corretto = 1 punto; anche colore corretto = 2 punti.</Step>
               <Step n={4} title="Vincite">Ambo, terno, quaterna e cinquina a 2, 3, 4 e 5 punti sulla stessa riga; tombola a 15 punti sulla cartella. Le soglie sono configurabili prima dell’estrazione.</Step>
-              <Step n={5} title="Fine">La sessione è temporanea: il presentatore deve tenere aperta la pagina.</Step>
+              <Step n={5} title="Fine">Dopo la prima tombola si continua per i piazzamenti successivi. Il banditore chiude la partita e mostra la classifica finale. La sessione è temporanea.</Step>
             </ol>
           <button type="button" className="btn-arcade-lime px-4 py-3 rounded-lg text-xs" onClick={()=>setInstructionsOpen(false)}>Chiudi istruzioni</button>
           </DialogContent>
