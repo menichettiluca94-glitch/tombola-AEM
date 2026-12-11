@@ -1,55 +1,220 @@
 import { GAME_COLORS } from "./constants";
-import { createDeck, detectWin, wonLevelsForColor, pickRandomAvailableNumber, findCoveredCardOfColor } from "./distribution";
+import {
+  createDeck,
+  detectWin,
+  wonLevelsForColor,
+  pickRandomAvailableNumber,
+  findCoveredCardOfColor,
+} from "./distribution";
 import type { Card, GameColor, ThemeId, WinEvent } from "./types";
-export type OnlinePlayer = { id:string; name:string; color:GameColor; connected:boolean };
-export type OnlineGame = { theme:ThemeId; capacity:number; phase:"lobby"|"playing"|"finished"; players:OnlinePlayer[]; cards:Card[]; turn:number; direction:1|-1; wins:WinEvent[]; last:number|null; revision:number; bonus:Record<string,{cover:number;reverse:number}> };
-export type OnlineAction = {kind:"draw";number:number}|{kind:"random"}|{kind:"reverse"}|{kind:"cover";number:number}|{kind:"swap";number:number;color:string};
-export type PublicGame = Omit<OnlineGame,"cards"|"players"> & {cards:{number:number;revealed:boolean;color?:GameColor;symbol?:Card["symbol"]}[];players:OnlinePlayer[]};
-export function initialGame(theme:ThemeId="arcadeScuro",capacity=2):OnlineGame {
- return {theme,capacity:Number.isInteger(capacity)&&capacity>=2&&capacity<=10?capacity:2,phase:"lobby",players:[],cards:[],turn:0,direction:1,wins:[],last:null,revision:0,bonus:{}};
+
+export type OnlinePlayer = {
+  id: string;
+  name: string;
+  color: GameColor;
+  connected: boolean;
+};
+
+export type OnlineGame = {
+  theme: ThemeId;
+  capacity: number;
+  phase: "lobby" | "playing" | "finished";
+  players: OnlinePlayer[];
+  cards: Card[];
+  turn: number;
+  direction: 1 | -1;
+  wins: WinEvent[];
+  last: number | null;
+  revision: number;
+  bonus: Record<string, { cover: number; reverse: number }>;
+};
+
+export type OnlineAction =
+  | { kind: "draw"; number: number }
+  | { kind: "random" }
+  | { kind: "reverse" }
+  | { kind: "cover"; number: number }
+  | { kind: "swap"; number: number; color: string };
+
+export type PublicGame = Omit<OnlineGame, "cards" | "players"> & {
+  cards: {
+    number: number;
+    revealed: boolean;
+    color?: GameColor;
+    symbol?: Card["symbol"];
+  }[];
+  players: OnlinePlayer[];
+};
+
+export function initialGame(
+  theme: ThemeId = "arcadeScuro",
+  capacity = 2,
+): OnlineGame {
+  return {
+    theme,
+    capacity:
+      Number.isInteger(capacity) && capacity >= 2 && capacity <= 10
+        ? capacity
+        : 2,
+    phase: "lobby",
+    players: [],
+    cards: [],
+    turn: 0,
+    direction: 1,
+    wins: [],
+    last: null,
+    revision: 0,
+    bonus: {},
+  };
 }
-export function publicGame(g:OnlineGame):PublicGame {
- return {...g,cards:g.cards.map(c=>c.revealed?{number:c.number,revealed:true,color:c.color,symbol:c.symbol}:{number:c.number,revealed:false})};
+
+// Ai giocatori inviamo solo il colore e il simbolo delle card scoperte.
+export function publicGame(g: OnlineGame): PublicGame {
+  return {
+    ...g,
+    cards: g.cards.map((c) =>
+      c.revealed
+        ? {
+            number: c.number,
+            revealed: true,
+            color: c.color,
+            symbol: c.symbol,
+          }
+        : { number: c.number, revealed: false },
+    ),
+  };
 }
-export function start(g:OnlineGame):OnlineGame {
- if(g.phase!=="lobby"||g.players.length!==g.capacity||g.players.some(p=>!p.connected))return g;
- const players=[...g.players].sort((a,b)=>GAME_COLORS.findIndex(c=>c.key===a.color.key)-GAME_COLORS.findIndex(c=>c.key===b.color.key));
- const cards=createDeck(players.length).map(c=>({...c,color:players[GAME_COLORS.findIndex(x=>x.key===c.color.key)].color}));
- return {...g,players,cards,phase:"playing",turn:0,bonus:Object.fromEntries(players.map(p=>[p.id,{cover:0,reverse:0}])),revision:g.revision+1};
+
+export function start(g: OnlineGame): OnlineGame {
+  if (
+    g.phase !== "lobby" ||
+    g.players.length !== g.capacity ||
+    g.players.some((p) => !p.connected)
+  )
+    return g;
+
+  const players = [...g.players].sort(
+    (a, b) =>
+      GAME_COLORS.findIndex((c) => c.key === a.color.key) -
+      GAME_COLORS.findIndex((c) => c.key === b.color.key),
+  );
+  const cards = createDeck(players.length).map((c) => ({
+    ...c,
+    color: players[GAME_COLORS.findIndex((x) => x.key === c.color.key)].color,
+  }));
+
+  return {
+    ...g,
+    players,
+    cards,
+    phase: "playing",
+    turn: 0,
+    bonus: Object.fromEntries(
+      players.map((p) => [p.id, { cover: 0, reverse: 0 }]),
+    ),
+    revision: g.revision + 1,
+  };
 }
-export function act(g:OnlineGame,id:string,action:OnlineAction):OnlineGame {
- if(g.phase!=="playing"||g.players[g.turn]?.id!==id||!g.players[g.turn].connected)return g;
- const wallet=g.bonus[id]??{cover:0,reverse:0};
- let cards=g.cards, direction=g.direction, bonus=g.bonus, last=g.last, turn=g.turn;
- let changed:GameColor[]=[];
- if(action.kind==="reverse"){
-  if(wallet.reverse<1)return g;
-  direction=direction===1?-1:1;
-  bonus={...bonus,[id]:{...wallet,reverse:wallet.reverse-1}};
- }else if(action.kind==="cover"){
-  const c=cards.find(c=>c.number===action.number&&c.revealed);
-  if(!c||wallet.cover<1)return g;
-  cards=cards.map(x=>x.id===c.id?{...x,revealed:false,covered:false,flippedAt:null}:x);
-  bonus={...bonus,[id]:{...wallet,cover:wallet.cover-1}};
- }else if(action.kind==="swap"){
-  const c=cards.find(c=>c.number===action.number&&c.revealed);
-  const target=g.players.find(p=>p.color.key===action.color)?.color;
-  if(!c||!target||target.key===c.color.key)return g;
-  const other=findCoveredCardOfColor(cards,target);if(!other)return g;
-  cards=cards.map(x=>x.id===c.id?{...x,color:target}:x.id===other.id?{...x,color:c.color}:x);
-  changed=[target,c.color];
- }else if(action.kind==="draw"||action.kind==="random"){
-  const n=action.kind==="random"?pickRandomAvailableNumber(cards):action.number;
-  const c=cards.find(c=>c.number===n&&!c.revealed&&!c.covered);if(!c)return g;
-  cards=cards.map(x=>x.id===c.id?{...x,revealed:true,flippedAt:Date.now(),symbol:null}:x);
-  last=c.number;changed=[c.color];
-  const owner=g.players.find(p=>p.color.key===c.color.key)!;
-  const w=g.bonus[owner.id];
-  if(c.symbol==="copri2")bonus={...bonus,[owner.id]:{...w,cover:w.cover+2}};
-  if(c.symbol==="cambioGiro")bonus={...bonus,[owner.id]:{...w,reverse:w.reverse+1}};
-  turn=(turn+direction+g.players.length)%g.players.length;
- }else return g;
- const wins=[...g.wins];
- for(const color of changed){const w=detectWin(cards,color,wonLevelsForColor(wins,color));if(w)wins.push({...w,playerName:g.players.find(p=>p.color.key===color.key)?.name});}
- return {...g,cards,direction,bonus,last,turn,wins,revision:g.revision+1,phase:cards.every(c=>c.revealed)?"finished":"playing"};
+
+export function act(
+  g: OnlineGame,
+  id: string,
+  action: OnlineAction,
+): OnlineGame {
+  if (
+    g.phase !== "playing" ||
+    g.players[g.turn]?.id !== id ||
+    !g.players[g.turn].connected
+  )
+    return g;
+
+  const wallet = g.bonus[id] ?? { cover: 0, reverse: 0 };
+  let cards = g.cards,
+    direction = g.direction,
+    bonus = g.bonus,
+    last = g.last,
+    turn = g.turn;
+  let changed: GameColor[] = [];
+
+  // CAMBIO GIRO
+  if (action.kind === "reverse") {
+    if (wallet.reverse < 1) return g;
+    direction = direction === 1 ? -1 : 1;
+    bonus = { ...bonus, [id]: { ...wallet, reverse: wallet.reverse - 1 } };
+  } else if (action.kind === "cover") {
+    const c = cards.find((c) => c.number === action.number && c.revealed);
+    if (!c || wallet.cover < 1) return g;
+
+    cards = cards.map((x) =>
+      x.id === c.id
+        ? { ...x, revealed: false, covered: false, flippedAt: null }
+        : x,
+    );
+    bonus = { ...bonus, [id]: { ...wallet, cover: wallet.cover - 1 } };
+  } else if (action.kind === "swap") {
+    const c = cards.find((c) => c.number === action.number && c.revealed);
+    const target = g.players.find((p) => p.color.key === action.color)?.color;
+    if (!c || !target || target.key === c.color.key) return g;
+
+    const other = findCoveredCardOfColor(cards, target);
+    if (!other) return g;
+
+    cards = cards.map((x) =>
+      x.id === c.id
+        ? { ...x, color: target }
+        : x.id === other.id
+          ? { ...x, color: c.color }
+          : x,
+    );
+    changed = [target, c.color];
+  } else if (action.kind === "draw" || action.kind === "random") {
+    const n =
+      action.kind === "random"
+        ? pickRandomAvailableNumber(cards)
+        : action.number;
+    const c = cards.find(
+      (c) => c.number === n && !c.revealed && !c.covered,
+    );
+    if (!c) return g;
+
+    cards = cards.map((x) =>
+      x.id === c.id
+        ? { ...x, revealed: true, flippedAt: Date.now(), symbol: null }
+        : x,
+    );
+    last = c.number;
+    changed = [c.color];
+
+    const owner = g.players.find((p) => p.color.key === c.color.key)!;
+    const w = g.bonus[owner.id];
+    if (c.symbol === "copri2")
+      bonus = { ...bonus, [owner.id]: { ...w, cover: w.cover + 2 } };
+    if (c.symbol === "cambioGiro")
+      bonus = { ...bonus, [owner.id]: { ...w, reverse: w.reverse + 1 } };
+
+    turn = (turn + direction + g.players.length) % g.players.length;
+  } else return g;
+
+  // VERIFICA VINCITE
+  const wins = [...g.wins];
+  for (const color of changed) {
+    const w = detectWin(cards, color, wonLevelsForColor(wins, color));
+    if (w)
+      wins.push({
+        ...w,
+        playerName: g.players.find((p) => p.color.key === color.key)?.name,
+      });
+  }
+
+  return {
+    ...g,
+    cards,
+    direction,
+    bonus,
+    last,
+    turn,
+    wins,
+    revision: g.revision + 1,
+    phase: cards.every((c) => c.revealed) ? "finished" : "playing",
+  };
 }
