@@ -1,13 +1,12 @@
 import {getCache} from "@vercel/functions";
-import {createHash,createHmac} from "node:crypto";
-import {initial,makePlayer,type Round,type Player} from "@/lib/game/multicolor";
+import {createHash} from "node:crypto";
+import {initial,type Round,type Player} from "@/lib/game/multicolor";
 import {THEME_LIST} from "@/lib/game/constants";
 export const runtime="nodejs";
 export const preferredRegion="iad1";
 export const dynamic="force-dynamic";
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
-type Slot={id:string;name:string;ticket:Player["ticket"]};
 type Snapshot={hostHash:string;round:Round;players:Player[];updated:number};
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
 export async function POST(req:Request){
@@ -27,9 +26,10 @@ export async function POST(req:Request){
  if(!old||Date.now()-old.updated>120000)return reply({error:"Sala scaduta o presentatore non disponibile"},404);
  if(x.kind==="host"){
   if(host!==old.hostHash)return reply({error:"Accesso non autorizzato"},403);
-  const state:Snapshot={hostHash:host,round:x.round??old.round,players:x.players??old.players,updated:Date.now()};
+  const write=Boolean(x.round&&Array.isArray(x.players));
+  const state:Snapshot=write?{hostHash:host,round:x.round,players:x.players,updated:Date.now()}:old;
   if(state.players.length>100)return reply({error:"Sala piena"},400);
-  await cache.set(key,state,{ttl:120});
+  if(write)await cache.set(key,state,{ttl:120});
   // Fixed independent buckets: each contains a single pending registration;
   // collisions are retried by guests until their own ticket is acknowledged.
   const slots=state.round.drawn.length||state.round.closed?[]:await Promise.all(Array.from({length:64},(_,i)=>cache.get(x.room+":join:"+i)));
