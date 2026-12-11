@@ -2,9 +2,10 @@
 import {useEffect,useRef,useState} from "react";
 import {QRCodeCanvas} from "qrcode.react";
 import Link from "next/link";
+import { useGameStore } from "@/hooks/game/useGameStore";
 import {GAME_COLORS,THEME_LIST,applyThemeVars} from "@/lib/game/constants";
 import {PRIZES,initial,makePlayer,draw,score,rowPoints,prizePoints,type Round,type Player} from "@/lib/game/multicolor";
-import {speak} from "@/lib/sound/voice";
+import { speak, stopSpeaking } from "@/lib/sound/voice";
 const btn="btn-arcade-lime px-4 py-3 rounded-lg text-xs disabled:opacity-40";
 const colorOf=(key:string)=>GAME_COLORS.find(c=>c.key===key)??GAME_COLORS[0];
 const colorName=(key:string)=>key==="verdeAcqua"?"Verde acqua":colorOf(key).name;
@@ -103,7 +104,7 @@ export default function Multicolor(){
     </section>
   );
  return <main className="max-w-6xl mx-auto p-3 sm:p-8 space-y-4">
- <header className="flex flex-wrap items-center justify-between gap-3"><Link href="/" className="neon-cyan">← Home</Link><h1 className="font-display neon-pink text-lg sm:text-2xl">TOMBOLA MULTICOLOR</h1></header>
+ <header className="flex flex-wrap items-center justify-between gap-3"><Link href="/" className="neon-cyan" onClick={()=>{stopSpeaking();useGameStore.getState().resetAll();}}>← Home</Link><h1 className="font-display neon-pink text-lg sm:text-2xl">TOMBOLA MULTICOLOR</h1></header>
  {guest && lastDrawPanel}
  {!ready?<p>Caricamento…</p>:<section className="arcade-panel p-4 rounded-xl space-y-4">
  <p role="status">{status}</p>
