@@ -19,10 +19,11 @@ import {
 import { startMusic, stopMusic, isMusicPlaying } from "@/lib/sound/audio";
 
 interface GameHeaderProps {
+  identity?: { name: string; color: import("@/lib/game/types").GameColor };
   onOpenRecap: () => void;
 }
 
-export function GameHeader({ onOpenRecap }: GameHeaderProps) {
+export function GameHeader({ onOpenRecap, identity }: GameHeaderProps) {
   const newGame = useGameViewStore((s) => s.newGame);
   const resetAll = useGameViewStore((s) => s.resetAll);
   const sound = useGameViewStore((s) => s.sound);
@@ -99,6 +100,15 @@ export function GameHeader({ onOpenRecap }: GameHeaderProps) {
           </div>
         </div>
 
+        {identity && (
+          <div className="flex items-center gap-2 rounded-lg border-2 px-3 py-2 bg-black/50" style={{borderColor:identity.color.hex}}>
+            <span className="w-5 h-5 rounded-full shrink-0" style={{background:identity.color.hex,boxShadow:"0 0 10px "+identity.color.hex}}/>
+            <div className="min-w-0">
+              <div className="font-display text-[10px] neon-gold">TU SEI</div>
+              <div className="font-arcade text-lg text-foreground break-words">{identity.name} · {identity.color.name}</div>
+            </div>
+          </div>
+        )}
         {currentPlayer && (
           <div role="status" aria-live="polite" className="flex items-center gap-3 rounded-lg border-2 px-4 py-2 bg-black/50" style={{borderColor:currentPlayer.color.hex}}>
             <span className="w-5 h-5 rounded-full shrink-0" style={{background:currentPlayer.color.hex,boxShadow:"0 0 10px "+currentPlayer.color.hex}}/>
