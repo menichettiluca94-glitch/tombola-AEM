@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import Peer,{type DataConnection} from "peerjs";
+import Peer,{util,type DataConnection} from "peerjs";
 import {QRCodeCanvas} from "qrcode.react";
 import Link from "next/link";
 import {GAME_COLORS,THEME_LIST,applyThemeVars,WIN_LABELS} from "@/lib/game/constants";
@@ -8,14 +8,9 @@ import {initialGame,publicGame,start,act,type OnlineGame,type PublicGame,type On
 import {useGameStore} from "@/hooks/game/useGameStore";
 import {OnlineGameScreen} from "@/components/game/OnlineGameScreen";
 
-// Preserve PeerJS defaults (including its relay configuration) unless a dedicated TURN is configured.
+// Use the ICE servers already shipped by PeerJS; no new service or credentials.
 function peerOptions(relayOnly=false){
- const turnUrl=process.env.NEXT_PUBLIC_TURN_URL;
- const username=process.env.NEXT_PUBLIC_TURN_USERNAME;
- const credential=process.env.NEXT_PUBLIC_TURN_CREDENTIAL;
- const base={host:"0.peerjs.com",port:443,path:"/",secure:true,debug:1 as const};
- if(turnUrl&&username&&credential)return {...base,config:{iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:turnUrl.split(","),username,credential}],iceTransportPolicy:relayOnly?"relay" as const:"all" as const}};
- return base;
+ return {host:"0.peerjs.com",port:443,path:"/",secure:true,debug:2 as const, ...(relayOnly?{config:{...util.defaultConfig,iceTransportPolicy:"relay" as const}}:{})};
 }
 const btn="btn-arcade-lime px-4 py-3 rounded-lg text-xs disabled:opacity-40";
 type Request={kind:"hello";token:string}|{kind:"join";name:string;color:string}|{kind:"action";action:OnlineAction;revision:number};
@@ -30,7 +25,7 @@ export default function OnlineColor(){
  const connections=useRef(new Map<DataConnection,string>()),lastWin=useRef(0),lastRevision=useRef(-1),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const tokenRef=useRef("");
  const [iceStatus,setIceStatus]=useState("");
- const [relayAvailable]=useState(Boolean(process.env.NEXT_PUBLIC_TURN_URL&&process.env.NEXT_PUBLIC_TURN_USERNAME&&process.env.NEXT_PUBLIC_TURN_CREDENTIAL));
+ const relayAvailable=true;
  const smorfia=useGameStore(s=>s.smorfiaList);
  useEffect(()=>{
   const p=new URLSearchParams(location.search),fragment=new URLSearchParams(location.hash.slice(1)),id=(p.get("room")||fragment.get("room")||"").trim(),t=THEME_LIST.find(x=>x.id===(p.get("theme")||fragment.get("theme")));
@@ -88,9 +83,9 @@ export default function OnlineColor(){
    c.on("error",()=>{});
   });
  }
- function connect(relayOnly=false){
-  if(busy||!room)return;
-  setIceStatus("");setBusy(true);setConnected(false);setStatus("1/3 · Connessione al server di segnalazione…");
+ function connect(relayOnly=false,automatic=false){
+  if((busy&&!automatic)||!room)return;
+  setIceStatus("");setBusy(true);setConnected(false);setStatus(relayOnly?"1/3 · Connessione tramite relay PeerJS…":"1/3 · Connessione al server di segnalazione…");
   const old=peer.current;peer.current=null;old?.destroy();
   if(timer.current)clearTimeout(timer.current);
   let token=tokenRef.current;
@@ -105,11 +100,11 @@ export default function OnlineColor(){
   peer.current=p;
   let stage="segnalazione",hello:ReturnType<typeof setInterval>|undefined,received=false;
   const clear=()=>{if(timer.current)clearTimeout(timer.current);if(hello)clearInterval(hello);};
-  const fail=(message:string)=>{if(peer.current!==p)return;clear();peer.current=null;link.current=null;setStatus(message);setBusy(false);setConnected(false);p.destroy();};
-  timer.current=setTimeout(()=>fail("Timeout durante "+stage+". Verifica che il presentatore sia online, usa lo stesso Wi-Fi e riprova."),35000);
+  const fail=(message:string,retry=false)=>{if(peer.current!==p)return;clear();peer.current=null;link.current=null;setStatus(message);setBusy(false);setConnected(false);p.destroy();if(retry&&!relayOnly&&!received){setStatus("Connessione diretta non riuscita. Riprovo con il relay già incluso in PeerJS…");connect(true,true);}};
+  timer.current=setTimeout(()=>fail("Timeout durante "+stage+". Verifica che il presentatore sia online e riprova.",stage==="collegamento WebRTC"),relayOnly?35000:18000);
   p.on("open",()=>{
    if(peer.current!==p)return;
-   stage="collegamento WebRTC";setStatus("2/3 · Collegamento diretto al presentatore…");
+   stage="collegamento WebRTC";setStatus(relayOnly?"2/3 · Collegamento tramite relay PeerJS…":"2/3 · Collegamento diretto al presentatore…");
    try{
     const c=p.connect(room,{reliable:true,serialization:"json"});link.current=c;
     const pc=c.peerConnection;
@@ -129,8 +124,8 @@ export default function OnlineColor(){
     });
     c.on("open",()=>{stage="ricezione della sala";setStatus("3/3 · Ricezione dei colori disponibili…");handshake();hello=setInterval(handshake,1500);});
     if(c.open){stage="ricezione della sala";handshake();hello=setInterval(handshake,1500);}
-    c.on("close",()=>fail("Disconnesso dal presentatore. Ricollegati."));
-    c.on("error",e=>fail("Errore collegamento: "+e.message+". Riprova."));
+    c.on("close",()=>fail("Disconnesso dal presentatore. Ricollegati.",stage==="collegamento WebRTC"));
+    c.on("error",e=>fail("Errore collegamento: "+e.message+". Riprova.",stage==="collegamento WebRTC"));
    }catch(e){fail("Errore WebRTC: "+String(e));}
   });
   p.on("error",e=>fail(e.type==="peer-unavailable"?"Sala non trovata. Il presentatore deve creare una nuova sala e mostrare il QR aggiornato.":"Errore di rete ("+e.type+"): "+e.message));
@@ -152,7 +147,7 @@ export default function OnlineColor(){
  <p role="status">{status}</p>{guest&&<p className="text-sm break-all">Codice sala: {room}</p>}{guest&&!connected&&<><p className="text-sm text-muted-foreground">Apri il link direttamente in Safari o Chrome, non nel browser integrato del lettore QR. Mantieni aperta la sala sul computer.</p>{iceStatus&&<p className="text-sm text-muted-foreground">{iceStatus}</p>}</>}
  {!guest&&!room&&<button className={btn} disabled={busy} onClick={host}>Crea partita online</button>}
  {guest&&!connected&&<button className={btn} disabled={busy} onClick={()=>connect()}>{busy?"Connessione in corso…":"Connettiti alla sala"}</button>}
- {guest&&!connected&&!busy&&relayAvailable&&<button className={btn} onClick={()=>connect(true)}>Riprova tramite relay TURN</button>}
+ {guest&&!connected&&!busy&&relayAvailable&&<button className={btn} onClick={()=>connect(true)}>Riprova tramite relay PeerJS</button>}
  {guest&&!connected&&busy&&<button className="btn-arcade p-2 rounded text-xs" onClick={()=>{const p=peer.current;p?.destroy();peer.current=null;if(timer.current)clearTimeout(timer.current);setBusy(false);setStatus("Connessione annullata. Riprova.");}}>Annulla</button>}
  {!guest&&room&&game.phase==="lobby"&&<><div className="flex flex-wrap gap-5 items-center"><div className="bg-white p-3 rounded"><QRCodeCanvas value={scanUrl||url} size={280} level="M" marginSize={4}/></div><div className="flex-1 min-w-0"><p>Scansiona il QR con la fotocamera e apri in Safari o Chrome per scegliere il tuo colore.</p><p className="neon-gold">Giocatori: {game.players.length}/{game.capacity} · Mancano {Math.max(0,game.capacity-game.players.length)}</p><a href={url} className="neon-cyan break-all">{url}</a><button className="btn-arcade rounded p-2 text-xs block mt-2" onClick={()=>navigator.clipboard.writeText(url).then(()=>setStatus("Link copiato")).catch(()=>setStatus("Copia manualmente il link"))}>Copia link</button></div></div><button className={btn} disabled={game.players.length!==game.capacity||game.players.some(p=>!p.connected)} onClick={()=>publish(start(current.current))}>Avvia partita ({game.players.length}/{game.capacity})</button></>}
  {guest&&connected&&!player&&game.phase==="lobby"&&<form className="space-y-3" onSubmit={e=>{e.preventDefault();link.current?.send({kind:"join",name,color} satisfies Request);}}><label>Nome<input className="input-arcade block p-2 rounded w-full" value={name} onChange={e=>setName(e.target.value)} maxLength={30} required/></label><p>Scegli un colore disponibile</p><div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{GAME_COLORS.map(c=><button type="button" key={c.key} disabled={!available.some(a=>a.key===c.key)} aria-pressed={color===c.key} onClick={()=>setColor(c.key)} className="p-3 rounded border-2 disabled:opacity-25" style={{background:c.hex,color:c.textOnColor,borderColor:color===c.key?"white":"transparent"}}>{c.name}{color===c.key?" ✓":""}</button>)}</div><button className={btn} disabled={!name.trim()||!color||!available.some(c=>c.key===color)}>Entra in partita</button></form>}
