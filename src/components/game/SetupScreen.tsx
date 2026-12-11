@@ -275,7 +275,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
                     </span>
                     <input
                       type="text"
-                      style="width:10px"
+                      style={{ width: "10px" }}
                       maxLength={18}
                       placeholder={`Giocatore ${i + 1}`}
                       value={names[i]}
@@ -284,7 +284,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
                         next[i] = e.target.value;
                         setNames(next);
                       }}
-                      className="flex-1 bg-black/40 border border-border rounded px-2 py-1 font-arcade text-lg text-foreground focus:outline-none focus:border-[var(--arcade-cyan)]"
+                      className="flex-1 min-w-0 bg-black/40 border border-border rounded px-2 py-1 font-arcade text-lg text-foreground focus:outline-none focus:border-[var(--arcade-cyan)]"
                     />
                   </div>
                 ))}
