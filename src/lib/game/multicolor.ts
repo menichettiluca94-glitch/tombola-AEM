@@ -7,13 +7,15 @@ export const DEFAULT_POINTS = [2, 3, 4, 5, 15];
 
 export type Cell = { number: number; color: string };
 export type Player = { id: string; name: string; ticket: (Cell | null)[][] };
-export type Win = { stage: number; names: string[]; number: number };
+export type Win = { stage: number; names: string[]; number: number; position?: number };
+export type Placement = { id: string; name: string; position: number; number: number; drawIndex: number; points: number };
 
 export type Round = {
   theme: ThemeId;
   drawn: Cell[];
   stage: number;
   wins: Win[];
+  placements: Placement[];
   closed: boolean;
   points: number[];
 };
@@ -23,6 +25,7 @@ export const initial = (theme: ThemeId = "arcadeScuro"): Round => ({
   drawn: [],
   stage: 0,
   wins: [],
+  placements: [],
   closed: false,
   points: [...DEFAULT_POINTS],
 });
@@ -79,17 +82,18 @@ export function draw(r: Round, players: Player[]): Round {
   const pool = Array.from({ length: 90 }, (_, i) => i + 1).filter(
     (n) => !r.drawn.some((d) => d.number === n),
   );
-  if (!pool.length) return { ...r, closed: true };
+  if (!pool.length) return r;
 
   const number = shuffle(pool)[0];
   const next = {
     ...r,
     drawn: [...r.drawn, { number, color: randomColor() }],
     wins: [...r.wins],
+    placements: [...(r.placements ?? [])],
   };
 
   // Una stessa estrazione può assegnare più premi, anche a pari merito.
-  while (next.stage < PRIZES.length) {
+  while (next.stage < PRIZES.length - 1) {
     const names = players
       .filter((p) => qualifies(p, next, next.stage))
       .map((p) => p.name);
@@ -99,6 +103,36 @@ export function draw(r: Round, players: Player[]): Round {
     next.stage++;
   }
 
-  next.closed = next.stage === PRIZES.length || next.drawn.length === 90;
+  // Da questo momento ogni giocatore può ottenere un solo piazzamento.
+  // Chi raggiunge la soglia nella stessa estrazione è a pari merito.
+  if (next.stage === 4) {
+    const placed = new Set(next.placements.map((p) => p.id));
+    const winners = players.filter(
+      (p) => !placed.has(p.id) && qualifies(p, next, 4),
+    );
+
+    if (winners.length) {
+      const position = next.placements.length + 1;
+      next.placements.push(
+        ...winners.map((p) => ({
+          id: p.id,
+          name: p.name,
+          position,
+          number,
+          drawIndex: next.drawn.length,
+          points: ticketPoints(p, next.drawn),
+        })),
+      );
+      next.wins.push({
+        stage: 4,
+        names: winners.map((p) => p.name),
+        number,
+        position,
+      });
+    }
+  }
+
+  // La chiusura è decisa dal banditore, anche dopo l'ultimo numero.
+  next.closed = false;
   return next;
 }
