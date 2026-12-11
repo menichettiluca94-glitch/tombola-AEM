@@ -161,7 +161,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.15 }}
-          className="arcade-panel rounded-xl p-4 sm:p-5 md:p-6 w-full min-w-0"
+          className="arcade-panel rounded-xl p-4 sm:p-5 md:p-6 w-full min-w-0 flex flex-col"
         >
           <h2 className="font-display neon-pink text-lg sm:text-xl mb-2">TOMBOLA COLORATA</h2>
           <p className="text-muted-foreground mb-5">Il banditore governa il tabellone. Scegli un numero e scopri il colore nascosto!</p>
@@ -308,11 +308,12 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
           {/* START */}
           <button
             onClick={handleStart}
-            className="btn-arcade-lime w-full py-4 rounded-lg text-base sm:text-lg flex items-center justify-center gap-2"
+            className="btn-arcade-lime w-full min-h-[64px] px-3 py-3 rounded-lg text-xs sm:text-sm flex items-center justify-center gap-2 mt-auto"
           >
             <Dices className="w-5 h-5" />
-            AVVIA LA TOMBOLA!
+            AVVIA COLORATA LOCALE
           </button>
+          <a href={"/colorata-online?theme="+encodeURIComponent(themeId)} className="btn-arcade w-full min-h-[64px] px-3 py-3 rounded-lg text-xs sm:text-sm flex items-center justify-center text-center mt-3">AVVIA COLORATA ONLINE</a>
         </motion.section>
 
         <section className="arcade-panel rounded-xl p-4 sm:p-5 md:p-6 flex flex-col gap-5 min-w-0">
@@ -325,7 +326,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
             <p>• Cartella personale da 15 numeri</p><p>• Accesso tramite QR code</p><p>• Estrazione da 1 a 90</p><p>• Vincite automatiche, fino alla tombola</p>
           </div>
           <p className="neon-cyan">Tema selezionato: {THEMES[themeId].name}</p>
-          <a href={"/classica?theme="+encodeURIComponent(themeId)} className="btn-arcade-lime w-full py-4 rounded-lg text-sm text-center mt-auto">AVVIA TOMBOLA CLASSICA</a>
+          <a href={"/classica?theme="+encodeURIComponent(themeId)} className="btn-arcade-lime w-full min-h-[64px] px-3 py-3 rounded-lg text-xs sm:text-sm flex items-center justify-center text-center mt-auto">AVVIA TOMBOLA CLASSICA</a>
         </section>
         </div>
         <Dialog open={instructionsOpen} onOpenChange={setInstructionsOpen}>
@@ -398,6 +399,8 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
                 al setup.
               </Step>
             </ol>
+            <h3 className="font-display neon-cyan text-sm mt-5">COLORATA ONLINE</h3>
+            <p>Crea una sala, mostra il QR, lascia scegliere ai giocatori nome e colore. Avvia con almeno due giocatori: soltanto il partecipante di turno può scegliere un numero o usare i bonus. Mantieni aperto il tabellone del presentatore.</p>
             <h3 className="font-display neon-gold text-sm mt-5">TOMBOLA CLASSICA</h3>
             <ol className="space-y-3">
               <Step n={1} title="Crea partita">Il presentatore crea una sala e mostra il QR code.</Step>
