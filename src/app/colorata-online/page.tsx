@@ -86,10 +86,10 @@ export default function OnlineColor(){
     const cmd=pending.current;const out=await api({kind:"guest",room,token:token.current,...(cmd?{command:cmd}:{})});
     if(stopped)return;failures=0;
     if(out.game)setGame(out.game);if(out.me)setMe(out.me);
-    if(cmd&&out.ack?.id===cmd.id){pending.current=null;setBusy(false);if(out.ack.error)setStatus(out.ack.error);}
+    if(cmd&&out.ack?.id===cmd.id&&pending.current?.id===cmd.id){pending.current=null;setBusy(false);if(out.ack.error)setStatus(out.ack.error);else setStatus("Collegato alla sala");}
     const p=out.game?.players.find(p=>p.id===out.me);
     if(p&&!pending.current&&Date.now()-lastHeartbeat.current>12000){lastHeartbeat.current=Date.now();pending.current={id:crypto.randomUUID(),color:p.color.key,request:{kind:"heartbeat"}};}
-   }catch(e){if(stopped)return;failures++;setStatus(String(e));if(failures>=3){pending.current=null;setBusy(false);setConnected(false);return;}}
+   }catch(e){if(stopped)return;if(pending.current?.request.kind==="join"&&String(e).includes("Colore occupato")){pending.current=null;setBusy(false);setStatus(String(e));}failures++;setStatus(String(e));if(failures>=3){pending.current=null;setBusy(false);setConnected(false);return;}}
    if(!stopped)timer=setTimeout(poll,1000);
   }
   void poll();return()=>{stopped=true;clearTimeout(timer);};
