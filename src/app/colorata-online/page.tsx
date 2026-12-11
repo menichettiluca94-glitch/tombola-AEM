@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import Peer,{type DataConnection} from "peerjs";
-import {QRCodeSVG} from "qrcode.react";
+import {QRCodeCanvas} from "qrcode.react";
 import Link from "next/link";
 import {GAME_COLORS,THEME_LIST,applyThemeVars,WIN_LABELS} from "@/lib/game/constants";
 import {initialGame,publicGame,start,act,type OnlineGame,type PublicGame,type OnlineAction} from "@/lib/game/onlineColor";
@@ -22,7 +22,7 @@ type Request={kind:"hello";token:string}|{kind:"join";name:string;color:string}|
 type Response={kind:"state";game:PublicGame;me:string}|{kind:"error";message:string};
 export default function OnlineColor(){
  const [game,setGame]=useState<PublicGame>(()=>publicGame(initialGame()));
- const [room,setRoom]=useState(""),[url,setUrl]=useState(""),[guest,setGuest]=useState(false),[ready,setReady]=useState(false);
+ const [room,setRoom]=useState(""),[url,setUrl]=useState(""),[scanUrl,setScanUrl]=useState(""),[guest,setGuest]=useState(false),[ready,setReady]=useState(false);
  const [name,setName]=useState(""),[color,setColor]=useState(""),[me,setMe]=useState(""),[status,setStatus]=useState(""),[busy,setBusy]=useState(false),[connected,setConnected]=useState(false);
  const [number,setNumber]=useState(""),[mode,setMode]=useState<"draw"|"cover"|"swap">("draw"),[swapColor,setSwapColor]=useState("");
  const [alert,setAlert]=useState(false),[voice,setVoice]=useState(true);
@@ -33,8 +33,8 @@ export default function OnlineColor(){
  const [relayAvailable]=useState(Boolean(process.env.NEXT_PUBLIC_TURN_URL&&process.env.NEXT_PUBLIC_TURN_USERNAME&&process.env.NEXT_PUBLIC_TURN_CREDENTIAL));
  const smorfia=useGameStore(s=>s.smorfiaList);
  useEffect(()=>{
-  const p=new URLSearchParams(location.search),id=p.get("room"),t=THEME_LIST.find(x=>x.id===p.get("theme"));
-  if(id&&/^color-[a-f0-9-]{36}$/.test(id)){setGuest(true);setRoom(id);if(t){setGame(publicGame(initialGame(t.id)));}}
+  const p=new URLSearchParams(location.search),fragment=new URLSearchParams(location.hash.slice(1)),id=(p.get("room")||fragment.get("room")||"").trim(),t=THEME_LIST.find(x=>x.id===(p.get("theme")||fragment.get("theme")));
+  if(id&&/^color-[a-f0-9-]{36}$/.test(id)){setGuest(true);setRoom(id);if(t){setGame(publicGame(initialGame(t.id)));}if(fragment.has("room")){const canonical=new URL(location.href);canonical.hash="";canonical.searchParams.set("room",id);if(t)canonical.searchParams.set("theme",t.id);history.replaceState(null,"",canonical.href);}}
   else {current.current=initialGame(t?.id??"arcadeScuro",Number(p.get("players")));setGame(publicGame(current.current));}
   setReady(true);
   return()=>{if(timer.current)clearTimeout(timer.current);peer.current?.destroy();};
@@ -52,7 +52,7 @@ export default function OnlineColor(){
   try{id="color-"+crypto.randomUUID();p=new Peer(id,peerOptions());}catch(e){setStatus("Impossibile creare la sala: "+String(e));setBusy(false);return;}
   peer.current=p;
   timer.current=setTimeout(()=>{if(peer.current===p&&!p.open){peer.current=null;p.destroy();setBusy(false);setStatus("Server di segnalazione non raggiungibile. Riprova.");}},30000);
-  p.on("open",()=>{if(timer.current)clearTimeout(timer.current);setRoom(id);setUrl(location.origin+"/colorata-online?room="+encodeURIComponent(id)+"&theme="+current.current.theme);setBusy(false);setConnected(true);setStatus("Sala aperta");});
+  p.on("open",()=>{if(timer.current)clearTimeout(timer.current);setRoom(id);const joinUrl=new URL("/colorata-online",location.origin);joinUrl.searchParams.set("room",id);joinUrl.searchParams.set("theme",current.current.theme);setUrl(joinUrl.href);const scan=new URL(joinUrl.href);scan.search="";scan.hash="room="+encodeURIComponent(id)+"&theme="+encodeURIComponent(current.current.theme);setScanUrl(scan.href);setBusy(false);setConnected(true);setStatus("Sala aperta");});
   p.on("error",e=>{setStatus("Errore sala: "+e.type+" — "+e.message);if(!p.open){if(timer.current)clearTimeout(timer.current);peer.current=null;p.destroy();setBusy(false);}});
   p.on("disconnected",()=>{setStatus("Segnalazione disconnessa");if(!p.destroyed)p.reconnect();});
   p.on("connection",c=>{
@@ -144,12 +144,12 @@ export default function OnlineColor(){
  return <main className="max-w-6xl mx-auto p-4 sm:p-8 space-y-4">
  <header className="flex flex-wrap justify-between items-center gap-3"><Link href="/" className="neon-cyan">← Home</Link><h1 className="font-display neon-pink text-lg sm:text-2xl">TOMBOLA COLORATA ONLINE</h1></header>
  {!ready?<p>Caricamento…</p>:<section className="arcade-panel rounded-xl p-4 space-y-4">
- <p role="status">{status}</p>{guest&&!connected&&<><p className="text-sm text-muted-foreground">Apri il link direttamente in Safari o Chrome, non nel browser integrato del lettore QR. Mantieni aperta la sala sul computer.</p>{iceStatus&&<p className="text-sm text-muted-foreground">{iceStatus}</p>}</>}
+ <p role="status">{status}</p>{guest&&<p className="text-sm break-all">Codice sala: {room}</p>}{guest&&!connected&&<><p className="text-sm text-muted-foreground">Apri il link direttamente in Safari o Chrome, non nel browser integrato del lettore QR. Mantieni aperta la sala sul computer.</p>{iceStatus&&<p className="text-sm text-muted-foreground">{iceStatus}</p>}</>}
  {!guest&&!room&&<button className={btn} disabled={busy} onClick={host}>Crea partita online</button>}
  {guest&&!connected&&<button className={btn} disabled={busy} onClick={()=>connect()}>{busy?"Connessione in corso…":"Connettiti alla sala"}</button>}
  {guest&&!connected&&!busy&&relayAvailable&&<button className={btn} onClick={()=>connect(true)}>Riprova tramite relay TURN</button>}
  {guest&&!connected&&busy&&<button className="btn-arcade p-2 rounded text-xs" onClick={()=>{const p=peer.current;p?.destroy();peer.current=null;if(timer.current)clearTimeout(timer.current);setBusy(false);setStatus("Connessione annullata. Riprova.");}}>Annulla</button>}
- {!guest&&room&&game.phase==="lobby"&&<><div className="flex flex-wrap gap-5 items-center"><div className="bg-white p-3 rounded"><QRCodeSVG value={url} size={220} level="M" marginSize={4}/></div><div className="flex-1 min-w-0"><p>Scansiona il QR per scegliere il tuo colore.</p><p className="neon-gold">Giocatori: {game.players.length}/{game.capacity} · Mancano {Math.max(0,game.capacity-game.players.length)}</p><a href={url} className="neon-cyan break-all">{url}</a><button className="btn-arcade rounded p-2 text-xs block mt-2" onClick={()=>navigator.clipboard.writeText(url).then(()=>setStatus("Link copiato")).catch(()=>setStatus("Copia manualmente il link"))}>Copia link</button></div></div><button className={btn} disabled={game.players.length!==game.capacity||game.players.some(p=>!p.connected)} onClick={()=>publish(start(current.current))}>Avvia partita ({game.players.length}/{game.capacity})</button></>}
+ {!guest&&room&&game.phase==="lobby"&&<><div className="flex flex-wrap gap-5 items-center"><div className="bg-white p-3 rounded"><QRCodeCanvas value={scanUrl||url} size={280} level="M" marginSize={4}/></div><div className="flex-1 min-w-0"><p>Scansiona il QR con la fotocamera e apri in Safari o Chrome per scegliere il tuo colore.</p><p className="neon-gold">Giocatori: {game.players.length}/{game.capacity} · Mancano {Math.max(0,game.capacity-game.players.length)}</p><a href={url} className="neon-cyan break-all">{url}</a><button className="btn-arcade rounded p-2 text-xs block mt-2" onClick={()=>navigator.clipboard.writeText(url).then(()=>setStatus("Link copiato")).catch(()=>setStatus("Copia manualmente il link"))}>Copia link</button></div></div><button className={btn} disabled={game.players.length!==game.capacity||game.players.some(p=>!p.connected)} onClick={()=>publish(start(current.current))}>Avvia partita ({game.players.length}/{game.capacity})</button></>}
  {guest&&connected&&!player&&game.phase==="lobby"&&<form className="space-y-3" onSubmit={e=>{e.preventDefault();link.current?.send({kind:"join",name,color} satisfies Request);}}><label>Nome<input className="input-arcade block p-2 rounded w-full" value={name} onChange={e=>setName(e.target.value)} maxLength={30} required/></label><p>Scegli un colore disponibile</p><div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{GAME_COLORS.map(c=><button type="button" key={c.key} disabled={!available.some(a=>a.key===c.key)} aria-pressed={color===c.key} onClick={()=>setColor(c.key)} className="p-3 rounded border-2 disabled:opacity-25" style={{background:c.hex,color:c.textOnColor,borderColor:color===c.key?"white":"transparent"}}>{c.name}{color===c.key?" ✓":""}</button>)}</div><button className={btn} disabled={!name.trim()||!color||!available.some(c=>c.key===color)}>Entra in partita</button></form>}
  {guest&&connected&&!player&&game.phase!=="lobby"&&<p>Iscrizioni chiuse.</p>}
  {guest&&player&&game.phase==="lobby"&&<p className="neon-lime">Sei in partita! Attendi il presentatore.</p>}
