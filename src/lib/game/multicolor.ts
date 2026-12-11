@@ -12,7 +12,10 @@ export const randomColor=()=>GAME_COLORS[Math.floor(Math.random()*GAME_COLORS.le
 export function makePlayer(id:string,name:string):Player{return {id,name,ticket:ticket().map(row=>row.map(number=>number?{number,color:randomColor()}:null))};}
 export function score(cell:Cell|null,drawn:Cell[]):number {if(!cell)return 0;const hit=drawn.find(d=>d.number===cell.number);return hit?hit.color===cell.color?2:1:0;}
 export function rowPoints(row:(Cell|null)[],drawn:Cell[]){return row.reduce((sum,c)=>sum+score(c,drawn),0);}
-export function qualifies(p:Player,r:Round,stage:number){return stage===4?p.ticket.reduce((s,row)=>s+rowPoints(row,r.drawn),0)>=r.points[stage]:p.ticket.some(row=>rowPoints(row,r.drawn)>=r.points[stage]);}
+export function ticketPoints(p:Player,drawn:Cell[]){return p.ticket.reduce((sum,row)=>sum+rowPoints(row,drawn),0);}
+export function bestRowPoints(p:Player,drawn:Cell[]){return Math.max(0,...p.ticket.map(row=>rowPoints(row,drawn)));}
+export function prizePoints(p:Player,drawn:Cell[],stage:number){return stage===4?ticketPoints(p,drawn):bestRowPoints(p,drawn);}
+export function qualifies(p:Player,r:Round,stage:number){return stage>=0&&stage<PRIZES.length&&prizePoints(p,r.drawn,stage)>=r.points[stage];}
 export function draw(r:Round,players:Player[]):Round{
  if(r.closed||!players.length)return r;
  const pool=Array.from({length:90},(_,i)=>i+1).filter(n=>!r.drawn.some(d=>d.number===n));
