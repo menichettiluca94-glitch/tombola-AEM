@@ -286,7 +286,16 @@ export const useGameStore = create<Store>()(
       },
 
       resetAll: () => {
-        set({ ...initialState, sound: get().sound, smorfiaList: get().smorfiaList, _hydrated: true });
+        // Reset della partita: manteniamo solo le preferenze generali.
+        set({
+          ...initialState,
+          cards: [],
+          calledNumbers: [],
+          wins: [],
+          sound: get().sound,
+          smorfiaList: get().smorfiaList,
+          _hydrated: true,
+        });
       },
 
       setTheme: (themeId) => {
