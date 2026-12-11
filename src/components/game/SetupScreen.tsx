@@ -6,6 +6,7 @@ import { useGameStore } from "@/hooks/game/useGameStore";
 import { GAME_COLORS, THEME_LIST, THEMES, applyThemeVars } from "@/lib/game/constants";
 import type { ThemeId } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
+import { startMusic, stopMusic, unlockAudio } from "@/lib/sound/audio";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   Dices,
@@ -15,6 +16,12 @@ import {
   Palette,
   RotateCcw,
   ListOrdered,
+  Music,
+  Music2,
+  Volume2,
+  VolumeX,
+  Mic,
+  MicOff,
 } from "lucide-react";
 
 export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void }) {
@@ -26,6 +33,10 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
   const savedConfig = useGameStore((s) => s.config);
   const savedCards = useGameStore((s) => s.cards);
   const savedCalled = useGameStore((s) => s.calledNumbers);
+  const sound = useGameStore((s) => s.sound);
+  const toggleMusic = useGameStore((s) => s.toggleMusic);
+  const toggleSfx = useGameStore((s) => s.toggleSfx);
+  const toggleVoice = useGameStore((s) => s.toggleVoice);
 
   const [themeId, setThemeId] = useState<ThemeId>("arcadeScuro");
   const [instructionsOpen, setInstructionsOpen] = useState(false);
@@ -41,6 +52,25 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
     document.documentElement.dataset.theme = themeId;
     applyThemeVars(themeId);
   }, [themeId]);
+
+  // Le preferenze audio della Home sono le stesse della partita.
+  useEffect(() => {
+    if (sound.musicEnabled) {
+      startMusic();
+    } else {
+      stopMusic();
+    }
+  }, [sound.musicEnabled]);
+
+  const handleToggleMusic = () => {
+    if (!sound.musicEnabled) {
+      unlockAudio();
+      startMusic();
+    } else {
+      stopMusic();
+    }
+    toggleMusic();
+  };
 
   const handleStart = () => {
     const players = activeColors.map((color, i) => ({
@@ -67,7 +97,67 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
     <div className="min-h-screen flex flex-col">
       <main className="flex-1 flex flex-col items-center justify-start px-3 sm:px-4 py-5 md:py-8">
         <header className="w-full max-w-6xl mb-5">
-          <div className="flex justify-end flex-wrap gap-2"><button type="button" className="btn-arcade px-3 py-2 rounded-lg text-xs" onClick={onNavigateToEdit}>Modifica Smorfia</button><button type="button" className="btn-arcade px-3 py-2 rounded-lg text-xs flex items-center gap-2" onClick={()=>setInstructionsOpen(true)}><ListOrdered className="w-4 h-4"/> Istruzioni</button></div>
+          <div className="flex justify-end flex-wrap gap-2">
+            {/* CONTROLLI AUDIO */}
+            <button
+              type="button"
+              onClick={handleToggleMusic}
+              aria-pressed={sound.musicEnabled}
+              title={sound.musicEnabled ? "Ferma musica" : "Avvia musica"}
+              className={cn(
+                "btn-arcade px-3 py-2 rounded-lg text-xs flex items-center gap-2",
+                sound.musicEnabled && "neon-lime",
+              )}
+            >
+              {sound.musicEnabled ? (
+                <Music2 className="w-4 h-4" />
+              ) : (
+                <Music className="w-4 h-4" />
+              )}
+              Musica {sound.musicEnabled ? "ON" : "OFF"}
+            </button>
+            <button
+              type="button"
+              onClick={toggleSfx}
+              aria-pressed={sound.sfxEnabled}
+              className="btn-arcade px-3 py-2 rounded-lg text-xs flex items-center gap-2"
+            >
+              {sound.sfxEnabled ? (
+                <Volume2 className="w-4 h-4" />
+              ) : (
+                <VolumeX className="w-4 h-4" />
+              )}
+              Effetti {sound.sfxEnabled ? "ON" : "OFF"}
+            </button>
+            <button
+              type="button"
+              onClick={toggleVoice}
+              aria-pressed={sound.voiceEnabled}
+              className="btn-arcade px-3 py-2 rounded-lg text-xs flex items-center gap-2"
+            >
+              {sound.voiceEnabled ? (
+                <Mic className="w-4 h-4" />
+              ) : (
+                <MicOff className="w-4 h-4" />
+              )}
+              Voce {sound.voiceEnabled ? "ON" : "OFF"}
+            </button>
+            <button
+              type="button"
+              className="btn-arcade px-3 py-2 rounded-lg text-xs"
+              onClick={onNavigateToEdit}
+            >
+              Modifica Smorfia
+            </button>
+            <button
+              type="button"
+              className="btn-arcade px-3 py-2 rounded-lg text-xs flex items-center gap-2"
+              onClick={() => setInstructionsOpen(true)}
+            >
+              <ListOrdered className="w-4 h-4" />
+              Istruzioni
+            </button>
+          </div>
           <h1 className="font-display logo-pulse text-3xl sm:text-5xl md:text-6xl text-center neon-pink mt-3">TOMBOLA AEM</h1>
           <p className="text-center text-muted-foreground mt-3">Scegli il tema e la modalità di gioco</p>
         </header>
