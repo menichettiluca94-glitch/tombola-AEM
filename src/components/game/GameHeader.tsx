@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useGameStore } from "@/hooks/game/useGameStore";
+import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { cn } from "@/lib/utils";
 import {
   BarChart3,
@@ -23,17 +23,17 @@ interface GameHeaderProps {
 }
 
 export function GameHeader({ onOpenRecap }: GameHeaderProps) {
-  const newGame = useGameStore((s) => s.newGame);
-  const resetAll = useGameStore((s) => s.resetAll);
-  const sound = useGameStore((s) => s.sound);
-  const toggleMusic = useGameStore((s) => s.toggleMusic);
-  const toggleVoice = useGameStore((s) => s.toggleVoice);
-  const toggleSfx = useGameStore((s) => s.toggleSfx);
-  const config = useGameStore((s) => s.config);
-  const turnIndex = useGameStore((s) => s.turnIndex);
-  const turnDirection = useGameStore((s) => s.turnDirection);
+  const newGame = useGameViewStore((s) => s.newGame);
+  const resetAll = useGameViewStore((s) => s.resetAll);
+  const sound = useGameViewStore((s) => s.sound);
+  const toggleMusic = useGameViewStore((s) => s.toggleMusic);
+  const toggleVoice = useGameViewStore((s) => s.toggleVoice);
+  const toggleSfx = useGameViewStore((s) => s.toggleSfx);
+  const config = useGameViewStore((s) => s.config);
+  const turnIndex = useGameViewStore((s) => s.turnIndex);
+  const turnDirection = useGameViewStore((s) => s.turnDirection);
   const currentPlayer = config?.players[turnIndex];
-  const calledCount = useGameStore((s) => s.calledNumbers.length);
+  const calledCount = useGameViewStore((s) => s.calledNumbers.length);
 
   const [isFullscreen, setIsFullscreen] = useState(false);
 
