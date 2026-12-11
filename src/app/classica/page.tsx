@@ -1,115 +1,99 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import Peer, { type DataConnection } from "peerjs";
-import { QRCodeSVG } from "qrcode.react";
-import { PRIZES, ticket, draw, type Player, type Round } from "@/lib/game/classic";
-import { THEME_LIST, applyThemeVars } from "@/lib/game/constants";
-import { speak } from "@/lib/sound/voice";
+import {useEffect,useRef,useState} from "react";
+import {QRCodeCanvas} from "qrcode.react";
 import Link from "next/link";
-
-const initial = ():Round => ({drawn:[],stage:0,wins:[],theme:"arcadeScuro",closed:false});
-const button="btn-arcade-lime px-4 py-3 rounded-lg text-xs";
-type Packet = {kind:"state";round:Round;player:Player;count:number} | {kind:"reject";reason:string} | {kind:"join";name:string;token:string};
-export default function Classic(){
- const [room,setRoom]=useState(""), [guest,setGuest]=useState(false), [ready,setReady]=useState(false);
- const [name,setName]=useState(""),[status,setStatus]=useState(""),[url,setUrl]=useState("");
+import {GAME_COLORS,THEME_LIST,applyThemeVars} from "@/lib/game/constants";
+import {PRIZES,initial,makePlayer,draw,score,rowPoints,type Round,type Player,type Cell} from "@/lib/game/multicolor";
+import {speak} from "@/lib/sound/voice";
+const btn="btn-arcade-lime px-4 py-3 rounded-lg text-xs disabled:opacity-40";
+const colorOf=(key:string)=>GAME_COLORS.find(c=>c.key===key)??GAME_COLORS[0];
+const colorName=(key:string)=>key==="verdeAcqua"?"Verde acqua":colorOf(key).name;
+type Reply={error?:string;round?:Round;player?:Player|null;count?:number;requests?:{id:string;name:string}[]};
+async function api(body:Record<string,unknown>):Promise<Reply>{
+ const res=await fetch("/api/multicolor-room",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(10000)});
+ const data=await res.json() as Reply;if(!res.ok)throw Error(data.error||"Errore sala");return data;
+}
+export default function Multicolor(){
  const [round,setRound]=useState<Round>(initial),[players,setPlayers]=useState<Player[]>([]);
- const [me,setMe]=useState<Player|null>(null),[count,setCount]=useState(0),[alert,setAlert]=useState(false);
- const [busy,setBusy]=useState(false),[voice,setVoice]=useState(true);
- const peer=useRef<Peer|null>(null), links=useRef(new Map<string,DataConnection>());
- const roster=useRef(new Map<string,Player>()), current=useRef<Round>(initial()), lastWin=useRef(0);
- const conn=useRef<DataConnection|null>(null);
+ const [room,setRoom]=useState(""),[url,setUrl]=useState(""),[guest,setGuest]=useState(false),[ready,setReady]=useState(false);
+ const [name,setName]=useState(""),[me,setMe]=useState<Player|null>(null),[count,setCount]=useState(0),[status,setStatus]=useState(""),[busy,setBusy]=useState(false),[joined,setJoined]=useState(false),[voice,setVoice]=useState(true),[alertIndex,setAlertIndex]=useState<number|null>(null);
+ const current=useRef<Round>(initial()),roster=useRef<Player[]>([]),secret=useRef(""),token=useRef(""),seenWins=useRef(0),wake=useRef<()=>void>(()=>{}),dirty=useRef(false),synced=useRef(false);
  useEffect(()=>{
-   const params=new URLSearchParams(location.search);
-   const id=params.get("room");
-   const selected=THEME_LIST.find(t=>t.id===params.get("theme"));
-   if(!id&&selected){current.current={...current.current,theme:selected.id};setRound(current.current);}
-   if(id && /^aem-[a-zA-Z0-9-]{36}$/.test(id)){setGuest(true);setRoom(id);}
-   setReady(true);
-   return ()=>{peer.current?.destroy();};
+  const p=new URLSearchParams(location.search),id=p.get("room"),t=THEME_LIST.find(t=>t.id===p.get("theme"));
+  if(t){current.current=initial(t.id);setRound(current.current);}
+  if(id&&/^multi-[a-f0-9-]{36}$/.test(id)){setGuest(true);setRoom(id);try{token.current=sessionStorage.getItem("aem-multi-"+id)||crypto.randomUUID();sessionStorage.setItem("aem-multi-"+id,token.current);const saved=sessionStorage.getItem("aem-multi-name-"+id);if(saved){setName(saved);setJoined(true);}}catch{token.current=token.current||crypto.randomUUID();}}
+  setReady(true);
  },[]);
- useEffect(()=>{const t=THEME_LIST.find(t=>t.id===round.theme)?.id??"arcadeScuro";document.documentElement.dataset.theme=t;applyThemeVars(t);},[round.theme]);
- function broadcast(next:Round){
-   current.current=next;setRound(next);setPlayers([...roster.current.values()]);
-   for(const [id,c] of links.current){const p=roster.current.get(id);if(c.open&&p)c.send({kind:"state",round:next,player:p,count:roster.current.size} satisfies Packet);}
+ useEffect(()=>{document.documentElement.dataset.theme=round.theme;applyThemeVars(round.theme);},[round.theme]);
+ useEffect(()=>{if(round.wins.length>seenWins.current){const first=seenWins.current;seenWins.current=round.wins.length;setAlertIndex(i=>i??first);}},[round.wins.length]);
+ function publish(next:Round){current.current=next;setRound(next);dirty.current=true;synced.current=false;wake.current();}
+ async function host(){
+  if(busy||room)return;setBusy(true);setStatus("Creazione sala…");
+  try{const id="multi-"+crypto.randomUUID();secret.current=crypto.randomUUID();await api({kind:"create",room:id,secret:secret.current,theme:current.current.theme});setRoom(id);const link=new URL("/classica",location.origin);link.searchParams.set("room",id);link.searchParams.set("theme",current.current.theme);setUrl(link.href);setStatus("Iscrizioni aperte");}catch(e){setStatus(String(e));}finally{setBusy(false);}
  }
- function host(){
-   if(peer.current||busy)return;
-   setBusy(true);setStatus("Connessione al servizio di segnalazione…");
-   const id="aem-"+crypto.randomUUID(), p=new Peer(id);peer.current=p;
-   p.on("open",()=>{setRoom(id);setUrl(location.origin+"/classica?room="+encodeURIComponent(id));setStatus("Iscrizioni aperte");setBusy(false);});
-   p.on("error",e=>{setStatus("Errore di rete: "+e.type);if(!p.open){p.destroy();peer.current=null;setBusy(false);}});
-   p.on("disconnected",()=>{setStatus("Segnalazione disconnessa; tentativo di riconnessione");if(!p.destroyed)p.reconnect();});
-   p.on("connection",c=>{
-     c.on("data",raw=>{
-       const msg=raw as Partial<Extract<Packet,{kind:"join"}>>;
-       if(!msg||msg.kind!=="join"||typeof msg.token!=="string"||!/^[-a-f0-9]{36}$/.test(msg.token)||typeof msg.name!=="string")return;
-       const token=msg.token;
-       let player=roster.current.get(token);
-       if(current.current.closed||(!player&&current.current.drawn.length>0)||(!player&&roster.current.size>=100)){
-         c.send({kind:"reject",reason:current.current.closed?"Partita terminata":current.current.drawn.length?"Partita già iniziata: iscrizioni chiuse":"Sala piena"} satisfies Packet);return;
-       }
-       if(!player){const n=msg.name.trim().slice(0,30);if(!n){c.send({kind:"reject",reason:"Inserisci il nome"} satisfies Packet);return;}player={id:token,name:n,ticket:ticket()};roster.current.set(token,player);}
-       const old=links.current.get(token);links.current.set(token,c);if(old&&old!==c)old.close();
-       broadcast(current.current);
-     });
-     c.on("close",()=>{for(const [id,link] of links.current)if(link===c)links.current.delete(id);});
-     c.on("error",()=>{});
-   });
- }
- function join(){
-   if(busy||!name.trim())return;
-   setBusy(true);setStatus("Connessione al presentatore…");
-   peer.current?.destroy();
-   let token=sessionStorage.getItem("aem-token-"+room);
-   if(!token){token=crypto.randomUUID();sessionStorage.setItem("aem-token-"+room,token);}
-   const p=new Peer();peer.current=p;
-   let timer:ReturnType<typeof setTimeout>;
-   const fail=(reason:string)=>{clearTimeout(timer);setStatus(reason);setBusy(false);p.destroy();if(peer.current===p)peer.current=null;};
-   timer=setTimeout(()=>fail("Connessione non riuscita. Riprova con il presentatore online."),20000);
-   p.on("open",()=>{
-     const c=p.connect(room,{reliable:true});conn.current=c;
-     c.on("open",()=>c.send({kind:"join",name:name.trim(),token:token!} satisfies Packet));
-     c.on("data",raw=>{
-       const msg=raw as Packet;
-       if(msg.kind==="reject"){fail(msg.reason);return;}
-       if(msg.kind!=="state")return;
-       clearTimeout(timer);setBusy(false);setMe(msg.player);setRound(msg.round);setCount(msg.count);
-       setStatus(msg.round.closed?"Partita terminata":"Collegato");
-       if(msg.round.wins.length>lastWin.current){lastWin.current=msg.round.wins.length;setAlert(true);}
-     });
-     c.on("close",()=>{clearTimeout(timer);setStatus("Disconnesso. Ricollegati per recuperare la cartella.");setBusy(false);});
-     c.on("error",()=>fail("Connessione interrotta. Riprova."));
-   });
-   p.on("error",()=>fail("Presentatore non raggiungibile. Riprova."));
- }
+ useEffect(()=>{
+  if(!room||guest||!secret.current)return;
+  let stopped=false,running=false,timer:ReturnType<typeof setTimeout>;
+  async function poll(){
+   if(stopped||running)return;running=true;
+   try{const snapshot=current.current,list=roster.current;dirty.current=false;
+    const out=await api({kind:"host",room,secret:secret.current,round:snapshot,players:list});
+    if(stopped)return;
+    if(current.current===snapshot&&roster.current===list)synced.current=true;
+    if(!current.current.drawn.length&&!current.current.closed){
+     const next=[...roster.current];
+     for(const q of out.requests??[]){if(next.length>=100)break;if(!next.some(p=>p.id===q.id))next.push(makePlayer(q.id,q.name));}
+     if(next.length!==roster.current.length){roster.current=next;setPlayers(next);dirty.current=true;synced.current=false;}
+    }
+    setStatus(current.current.closed?"Partita terminata":current.current.drawn.length?"Partita in corso":"Iscrizioni aperte");
+   }catch(e){dirty.current=true;synced.current=false;if(!stopped)setStatus(String(e));}
+   finally{running=false;if(!stopped)timer=setTimeout(poll,dirty.current?100:current.current.drawn.length?1000:1800);}
+  }
+  wake.current=()=>{if(!running&&!stopped){clearTimeout(timer);void poll();}};
+  void poll();return()=>{stopped=true;clearTimeout(timer);wake.current=()=>{};};
+ },[room,guest]);
+ function join(){if(!name.trim()||busy)return;try{sessionStorage.setItem("aem-multi-name-"+room,name.trim());}catch{}setBusy(true);setJoined(true);setStatus("Generazione cartella…");}
+ useEffect(()=>{
+  if(!guest||!room||!joined)return;
+  let stopped=false,timer:ReturnType<typeof setTimeout>,registered=false;
+  async function poll(){
+   try{const out=await api({kind:registered?"guest":"join",room,token:token.current,name});
+    if(stopped)return;if(out.round)setRound(out.round);if(typeof out.count==="number")setCount(out.count);
+    if(out.player){registered=true;setMe(out.player);setBusy(false);setStatus("Collegato");}else setStatus("Generazione cartella…");
+   }catch(e){if(stopped)return;setStatus(String(e));setBusy(false);if(String(e).includes("Iscrizioni chiuse")||String(e).includes("Sala piena")){setJoined(false);return;}}
+   if(!stopped)timer=setTimeout(poll,registered?1500:700);
+  }
+  void poll();return()=>{stopped=true;clearTimeout(timer);};
+ },[guest,room,joined,name]);
  function next(){
-   const prev=current.current, result=draw(prev,[...roster.current.values()]);
-   if(result===prev)return;
-   broadcast(result);
-   const n=result.drawn.at(-1);
-   if(voice)speak("Numero "+n,{interrupt:true});
-   if(result.wins.length>prev.wins.length){setAlert(true);const w=result.wins.at(-1)!;if(voice)speak(w.names.join(", ")+" ha fatto "+w.prize+"! "+(result.closed?"Partita terminata":"Ora si gioca per "+PRIZES[result.stage]),{interrupt:false});}
+  if(!synced.current||alertIndex!==null)return;
+  const prev=current.current,result=draw(prev,roster.current);if(result===prev)return;
+  publish(result);const last=result.drawn.at(-1);
+  if(voice&&last){speak("Numero "+last.number+", "+colorName(last.color),{interrupt:true});for(const w of result.wins.slice(prev.wins.length))speak(w.names.join(", ")+" ha fatto "+PRIZES[w.stage]+"!",{interrupt:false});}
  }
- const prize=round.closed?"Partita terminata":PRIZES[round.stage];
- const win=round.wins.at(-1);
- const marks=new Set(round.drawn);
- return <main className="max-w-6xl mx-auto p-4 sm:p-8 space-y-5">
- <header className="flex flex-wrap items-center justify-between gap-4"><Link href="/" className="neon-cyan">← Home</Link><h1 className="font-display neon-pink text-xl sm:text-3xl">TOMBOLA CLASSICA</h1></header>
- {!ready?<p>Caricamento…</p>:guest?<section className="arcade-panel p-4 rounded-xl space-y-4">
- <p role="status">{status||"Inserisci il tuo nome per giocare."}</p>
- {(!me||status.startsWith("Disconnesso")||status.includes("Riprova"))&&<form onSubmit={e=>{e.preventDefault();join();}} className="flex flex-wrap gap-3"><input className="input-arcade p-2 rounded" aria-label="Nome giocatore" placeholder="Il tuo nome" value={name} onChange={e=>setName(e.target.value)} maxLength={30} required/><button className={button} disabled={busy}>{me?"Ricollegati":"Entra in partita"}</button></form>}
- {me&&<><h2 className="neon-gold text-2xl">{me.name} · {count} giocatori</h2><p className="font-display neon-lime text-sm">Si gioca per: {prize}</p><p className="text-center text-4xl neon-gold">Ultimo: {round.drawn.at(-1)??"—"}</p><div className="grid grid-cols-9 gap-1">{me.ticket.flat().map((n,i)=><div key={i} className="aspect-square rounded flex items-center justify-center text-lg sm:text-3xl font-bold" style={{background:n?(marks.has(n)?"var(--arcade-lime)":"#fff7dd"):"var(--arcade-panel)",color:"#16251c"}}>{n||""}</div>)}</div><p>{me.ticket.flat().filter(n=>marks.has(n)).length}/15 numeri segnati</p></>}
- </section>:<><section className="arcade-panel p-4 rounded-xl space-y-4">
- <div className="flex flex-wrap gap-3 items-center"><button className="btn-arcade p-2 text-xs rounded" onClick={()=>setVoice(v=>!v)}>Voce {voice?"ON":"OFF"}</button></div>
- {!room?<button className={button} onClick={host} disabled={busy}>Crea partita</button>:<><p role="status">{round.closed?"Partita terminata":round.drawn.length?"Iscrizioni chiuse":status} · {players.length} giocatori</p>
- {!round.drawn.length&&!round.closed&&<div className="flex flex-wrap gap-5 items-center"><div className="bg-white p-3 rounded"><QRCodeSVG value={url} size={180} level="M"/></div><div className="min-w-0 flex-1"><p>Inquadra il QR per ricevere la cartella.</p><a className="neon-cyan break-all" href={url}>{url}</a><button className="block btn-arcade p-2 rounded text-xs mt-2" onClick={()=>navigator.clipboard.writeText(url).then(()=>setStatus("Link copiato")).catch(()=>setStatus("Copia manualmente il link"))}>Copia link</button></div></div>}
- <p>{players.map(p=>p.name).join(" · ")||"In attesa di giocatori"}</p>
- <div className="flex flex-wrap items-center gap-4"><div className="font-display neon-gold text-4xl">{round.drawn.at(-1)??"—"}</div><div><p className="neon-lime">Si gioca per: {prize}</p><p>{round.drawn.length}/90 estratti</p></div><button className={button} onClick={next} disabled={!players.length||round.closed||alert}>Estrai numero</button><button className="btn-arcade p-3 rounded text-xs" onClick={()=>{if(confirm("Terminare la partita?")){broadcast({...current.current,closed:true});}}} disabled={round.closed}>Termina</button></div>
- </>}</section>
- {room&&<section className="grid grid-cols-10 gap-1 sm:gap-2">{Array.from({length:90},(_,i)=>i+1).map(n=><div key={n} className="rounded border text-center py-2 sm:py-3" style={{background:marks.has(n)?"var(--arcade-lime)":"var(--arcade-panel)",color:marks.has(n)?"#102018":"var(--arcade-cyan)"}}>{n}</div>)}</section>}
- </>}
- {round.wins.length>0&&<section className="arcade-panel p-4 rounded-xl"><h2 className="neon-gold font-display text-sm">Vincite</h2>{round.wins.map(w=><p key={w.prize}>{w.prize}: {w.names.join(", ")} · numero {w.number}</p>)}</section>}
- {alert&&win&&<div role="dialog" aria-modal="true" aria-label="Vincita" className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"><div className="arcade-panel rounded-xl p-8 text-center space-y-4"><h2 className="font-display neon-gold text-2xl">🏆 {win.prize}!</h2><p className="text-3xl">{win.names.join(", ")}</p><p className="neon-lime">{round.closed?"Partita terminata":"Ora si gioca per: "+prize}</p><button className={button} onClick={()=>setAlert(false)}>Continua</button></div></div>}
+ const last=round.drawn.at(-1),win=alertIndex===null?null:round.wins[alertIndex],prize=round.closed?"Partita terminata":PRIZES[round.stage];
+ const total=me?me.ticket.reduce((sum,row)=>sum+rowPoints(row,round.drawn),0):0;
+ const legend=<div className="arcade-panel rounded-lg p-3 space-y-2"><h2 className="font-display neon-gold text-xs">LEGENDA PUNTI</h2><p>Numero + colore: <b>2 punti</b> · Solo numero: <b>1 punto</b> · Solo colore: 0</p><div className="flex flex-wrap gap-2">{PRIZES.map((p,i)=><div key={p} className="rounded border border-border px-2 py-1"><span className="neon-cyan">{p}</span> {round.points[i]} pt <span className="text-muted-foreground">({i===4?"cartella":"riga"})</span></div>)}</div></div>;
+ return <main className="max-w-6xl mx-auto p-3 sm:p-8 space-y-4">
+ <header className="flex flex-wrap items-center justify-between gap-3"><Link href="/" className="neon-cyan">← Home</Link><h1 className="font-display neon-pink text-lg sm:text-2xl">TOMBOLA MULTICOLOR</h1></header>
+ {!ready?<p>Caricamento…</p>:<section className="arcade-panel p-4 rounded-xl space-y-4">
+ <p role="status">{status}</p>
+ {guest?<>{!me&&!joined&&<form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();join();}}><input className="input-arcade rounded p-2 min-w-0 flex-1" placeholder="Il tuo nome" value={name} onChange={e=>setName(e.target.value)} maxLength={30} required/><button className={btn} disabled={busy}>Ricevi cartella</button></form>}
+ {me&&<><h2 className="neon-gold text-2xl">{me.name} · {count} giocatori</h2><p className="font-display neon-lime text-sm">Totale: {total} punti</p>
+ <div className="space-y-2">{me.ticket.map((row,i)=><div key={i}><div className="grid grid-cols-9 gap-1">{row.map((c,j)=>{const pts=score(c,round.drawn),col=c?colorOf(c.color):null;return <div key={j} className="relative aspect-square rounded flex flex-col items-center justify-center font-bold border" style={{background:col?.hex??"var(--arcade-panel)",color:col?.textOnColor??"inherit",borderColor:pts===2?"#fff":pts===1?"var(--arcade-gold)":"transparent",opacity:c&&pts===0?0.85:1}}>{c?.number??""}{c&&<span className="text-[9px] leading-none">{colorName(c.color)}</span>}{pts>0&&<span className="absolute -top-1 -right-1 rounded-full bg-black text-white px-1 text-[10px]">+{pts}</span>}</div>;})}</div><p className="text-right neon-cyan">Riga {i+1}: {rowPoints(row,round.drawn)} punti</p></div>)}</div>
+ </>}</>:<>
+ <button className="btn-arcade rounded p-2 text-xs" onClick={()=>setVoice(v=>!v)}>Voce {voice?"ON":"OFF"}</button>
+ {!round.drawn.length&&<div className="space-y-2"><h2 className="neon-gold">Soglie premi (configurabili prima della prima estrazione)</h2><div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{PRIZES.map((p,i)=><label key={p}>{p}<input className="input-arcade p-2 rounded w-full" type="number" min={i===0?1:round.points[i-1]+1} max={i===4?15:10-(3-i)} value={round.points[i]} onChange={e=>{const n=Number(e.target.value),lo=i===0?1:round.points[i-1]+1,hi=i===4?15:Math.min(10-(3-i),round.points[i+1]-1);if(Number.isInteger(n)&&n>=lo&&n<=hi)publish({...current.current,points:current.current.points.map((v,j)=>i===j?n:v)});}}/></label>)}</div></div>}
+ {!room?<button className={btn} disabled={busy} onClick={host}>Crea partita</button>:<>
+ <p className="neon-gold">{players.length} / 100 giocatori iscritti</p>
+ {!round.drawn.length&&!round.closed&&<div className="flex flex-wrap gap-4 items-center"><div className="bg-white p-2 rounded"><QRCodeCanvas value={url} size={240} marginSize={4}/></div><div className="flex-1 min-w-0"><p>Inquadra il QR e ricevi una cartella con colori casuali.</p><a href={url} className="neon-cyan break-all">{url}</a><button className="btn-arcade p-2 rounded text-xs block mt-2" onClick={()=>navigator.clipboard.writeText(url).then(()=>setStatus("Link copiato")).catch(()=>setStatus("Copia manualmente il link"))}>Copia link</button></div></div>}
+ <p>{players.map(p=>p.name).join(" · ")||"In attesa di giocatori"}</p><div className="flex gap-2 flex-wrap"><button className={btn} disabled={!players.length||round.closed||alertIndex!==null} onClick={next}>Estrai numero e colore</button><button className="btn-arcade rounded p-2 text-xs" disabled={round.closed} onClick={()=>{if(confirm("Terminare la partita?"))publish({...current.current,closed:true});}}>Termina</button></div>
+ </>}</>}
+ </section>}
+ {legend}
+ <section className="arcade-panel rounded-xl p-4 flex flex-wrap gap-4 items-center"><div className="w-24 h-24 rounded-full flex flex-col items-center justify-center font-bold" style={{background:last?colorOf(last.color).hex:"var(--arcade-panel)",color:last?colorOf(last.color).textOnColor:"var(--arcade-gold)"}}><span className="text-4xl">{last?.number??"—"}</span><span>{last?colorName(last.color):""}</span></div><div><p className="neon-lime font-display text-sm">{prize}{!round.closed?" · "+round.points[round.stage]+" punti":""}</p><p>{round.drawn.length}/90 numeri estratti</p></div></section>
+ {!guest&&room&&<section className="grid grid-cols-10 gap-1 sm:gap-2">{Array.from({length:90},(_,i)=>i+1).map(n=>{const d=round.drawn.find(d=>d.number===n),c=d?colorOf(d.color):null;return <div key={n} className="rounded border py-2 sm:py-3 text-center" style={{background:c?.hex??"var(--arcade-panel)",color:c?.textOnColor??"var(--arcade-cyan)"}}>{n}</div>;})}</section>}
+ {!!round.wins.length&&<section className="arcade-panel rounded-xl p-4"><h2 className="font-display neon-gold text-sm">Vincite</h2>{round.wins.map(w=><p key={w.stage}>{PRIZES[w.stage]}: {w.names.join(", ")} · numero {w.number}</p>)}</section>}
+ {win&&<div role="dialog" aria-modal="true" className="fixed inset-0 z-[10000] bg-black/80 flex items-center justify-center p-4"><div className="rounded-xl p-6 text-center space-y-4 border-2 max-h-[85dvh] overflow-auto" style={{background:"var(--arcade-panel)",borderColor:"var(--arcade-gold)"}}><h2 className="font-display neon-gold text-xl">🏆 {PRIZES[win.stage]}!</h2><p className="text-2xl">{win.names.join(", ")}</p><button className={btn} onClick={()=>setAlertIndex(i=>i!==null&&i+1<round.wins.length?i+1:null)}>Continua</button></div></div>}
  </main>;
 }
