@@ -1,15 +1,15 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useGameStore } from "@/hooks/game/useGameStore";
+import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { isVoiceSupported, speak } from "@/lib/sound/voice";
 import { X, AlertTriangle } from "lucide-react";
 import { useEffect } from "react";
 
 export function ErrorModal() {
-  const error = useGameStore((s) => s.error);
-  const dismiss = useGameStore((s) => s.dismissError);
-  const sound = useGameStore((s) => s.sound);
+  const error = useGameViewStore((s) => s.error);
+  const dismiss = useGameViewStore((s) => s.dismissError);
+  const sound = useGameViewStore((s) => s.sound);
 
   // Annuncia il messaggio di presa in giro via voce (se abilitata).
   // Non c'e' auto-dismiss: l'utente deve cliccare per chiudere.
