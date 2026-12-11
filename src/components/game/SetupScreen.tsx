@@ -409,7 +409,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
 
         <section className="arcade-panel rounded-xl p-4 sm:p-5 md:p-6 flex flex-col gap-5 min-w-0">
           <h2 className="font-display neon-gold text-lg sm:text-xl">TOMBOLA MULTICOLOR</h2>
-          <p className="text-muted-foreground">La tombola aziendale: 90 numeri, cartelle colorate casuali e vincite a punti.</p>
+          <p className="text-muted-foreground">La tombola classica ma colorata: 90 numeri, cartelle colorate casuali e vincite a punti.</p>
           <div className="grid grid-cols-9 gap-1 mx-auto w-full max-w-md" aria-hidden="true">
             {[3,0,24,0,42,0,67,0,88,0,14,0,35,0,56,0,75,89,8,19,29,0,49,59,0,0,0].map((n,i)=><div key={i} className="aspect-square rounded border border-border flex items-center justify-center text-xl" style={{background:n?GAME_COLORS[i%GAME_COLORS.length].hex:"var(--arcade-panel)",color:n?GAME_COLORS[i%GAME_COLORS.length].textOnColor:"inherit"}}>{n||""}</div>)}
           </div>
