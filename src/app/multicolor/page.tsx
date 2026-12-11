@@ -76,8 +76,35 @@ export default function Multicolor(){
  const tombolaStage=round.stage>=4;
  const activePoints=me?prizePoints(me,round.drawn,tombolaStage?4:round.stage):0;
  const legend=<div className="arcade-panel rounded-lg p-3 space-y-2"><h2 className="font-display neon-gold text-xs">LEGENDA PUNTI</h2><div className="flex flex-wrap gap-3 text-sm"><span className="rounded px-2 py-1 border-2 border-amber-400 font-bold">✓ +1 · Solo numero</span><span className="rounded px-2 py-1 border-2 border-lime-400 font-bold">✓✓ +2 · Numero e colore</span><span className="opacity-70">Non estratto: 0</span></div><p>Da ambo a cinquina contano solo i punti di una singola riga. Solo per la tombola si sommano le tre righe.</p><div className="flex flex-wrap gap-2">{PRIZES.map((p,i)=><div key={p} className="rounded border border-border px-2 py-1"><span className="neon-cyan">{p}</span> {round.points[i]} pt <span className="text-muted-foreground">({i===4?"cartella":"riga"})</span></div>)}</div></div>;
+  const lastDrawPanel = (
+    <section
+      className="arcade-panel rounded-xl p-4 flex flex-wrap gap-4 items-center"
+      aria-live="polite"
+    >
+      <div
+        className="w-24 h-24 rounded-full flex flex-col items-center justify-center font-bold"
+        style={{
+          background: last ? colorOf(last.color).hex : "var(--arcade-panel)",
+          color: last ? colorOf(last.color).textOnColor : "var(--arcade-gold)",
+        }}
+      >
+        <span className="text-4xl">{last?.number ?? "—"}</span>
+        <span>{last ? colorName(last.color) : ""}</span>
+      </div>
+      <div>
+        <h2 className="font-display neon-gold text-xs mb-2">
+          ULTIMO NUMERO ESTRATTO
+        </h2>
+        <p className="neon-lime font-display text-sm">
+          {prize}{!round.closed ? " · " + round.points[round.stage] + " punti" : ""}
+        </p>
+        <p>{round.drawn.length}/90 numeri estratti</p>
+      </div>
+    </section>
+  );
  return <main className="max-w-6xl mx-auto p-3 sm:p-8 space-y-4">
  <header className="flex flex-wrap items-center justify-between gap-3"><Link href="/" className="neon-cyan">← Home</Link><h1 className="font-display neon-pink text-lg sm:text-2xl">TOMBOLA MULTICOLOR</h1></header>
+ {guest && lastDrawPanel}
  {!ready?<p>Caricamento…</p>:<section className="arcade-panel p-4 rounded-xl space-y-4">
  <p role="status">{status}</p>
  {guest?<>{!me&&!joined&&<form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();join();}}><input className="input-arcade rounded p-2 min-w-0 flex-1" placeholder="Il tuo nome" value={name} onChange={e=>setName(e.target.value)} maxLength={30} required/><button className={btn} disabled={busy}>Ricevi cartella</button></form>}
@@ -93,7 +120,7 @@ export default function Multicolor(){
  </>}</>}
  </section>}
  {legend}
- <section className="arcade-panel rounded-xl p-4 flex flex-wrap gap-4 items-center"><div className="w-24 h-24 rounded-full flex flex-col items-center justify-center font-bold" style={{background:last?colorOf(last.color).hex:"var(--arcade-panel)",color:last?colorOf(last.color).textOnColor:"var(--arcade-gold)"}}><span className="text-4xl">{last?.number??"—"}</span><span>{last?colorName(last.color):""}</span></div><div><p className="neon-lime font-display text-sm">{prize}{!round.closed?" · "+round.points[round.stage]+" punti":""}</p><p>{round.drawn.length}/90 numeri estratti</p></div></section>
+ {!guest && lastDrawPanel}
  {!guest&&room&&<section className="grid grid-cols-10 gap-1 sm:gap-2">{Array.from({length:90},(_,i)=>i+1).map(n=>{const d=round.drawn.find(d=>d.number===n),c=d?colorOf(d.color):null;return <div key={n} className="rounded border py-2 sm:py-3 text-center" style={{background:c?.hex??"var(--arcade-panel)",color:c?.textOnColor??"var(--arcade-cyan)"}}>{n}</div>;})}</section>}
  {!!round.wins.length&&<section className="arcade-panel rounded-xl p-4"><h2 className="font-display neon-gold text-sm">Vincite</h2>{round.wins.map(w=><p key={w.stage}>{PRIZES[w.stage]}: {w.names.join(", ")} · numero {w.number}</p>)}</section>}
  {win&&<div role="dialog" aria-modal="true" className="fixed inset-0 z-[10000] bg-black/80 flex items-center justify-center p-4"><div className="rounded-xl p-6 text-center space-y-4 border-2 max-h-[85dvh] overflow-auto" style={{background:"var(--arcade-panel)",borderColor:"var(--arcade-gold)"}}><h2 className="font-display neon-gold text-xl">🏆 {PRIZES[win.stage]}!</h2><p className="text-2xl">{win.names.join(", ")}</p><button className={btn} onClick={()=>setAlertIndex(i=>i!==null&&i+1<round.wins.length?i+1:null)}>Continua</button></div></div>}
