@@ -25,7 +25,7 @@ export default function OnlineColor(){
  useEffect(()=>{
   const p=new URLSearchParams(location.search),id=p.get("room"),t=THEME_LIST.find(x=>x.id===p.get("theme"));
   if(id&&/^color-[a-f0-9-]{36}$/.test(id)){setGuest(true);setRoom(id);if(t){setGame(publicGame(initialGame(t.id)));}}
-  else if(t){current.current=initialGame(t.id);setGame(publicGame(current.current));}
+  else {current.current=initialGame(t?.id??"arcadeScuro",Number(p.get("players")));setGame(publicGame(current.current));}
   setReady(true);
   return()=>{if(timer.current)clearTimeout(timer.current);peer.current?.destroy();};
  },[]);
@@ -65,7 +65,7 @@ export default function OnlineColor(){
      const name=msg.name.trim().slice(0,30),color=GAME_COLORS.find(c=>c.key===msg.color);
      if(!name||!color)return reject("Inserisci nome e colore");
      if(g.players.some(p=>p.color.key===color.key))return reject("Colore già scelto. Scegline un altro.");
-     if(g.players.length>=10)return reject("Sala piena");
+     if(g.players.length>=g.capacity)return reject("Sala piena");
      publish({...g,players:[...g.players,{id,name,color,connected:true}]});return;
     }
     if(msg.kind==="action"){
@@ -130,7 +130,7 @@ export default function OnlineColor(){
  <p role="status">{status}</p>
  {!guest&&!room&&<button className={btn} disabled={busy} onClick={host}>Crea partita online</button>}
  {guest&&!connected&&<button className={btn} disabled={busy} onClick={connect}>{busy?"Connessione in corso…":"Connettiti alla sala"}</button>}
- {!guest&&room&&game.phase==="lobby"&&<><div className="flex flex-wrap gap-5 items-center"><div className="bg-white p-3 rounded"><QRCodeSVG value={url} size={180}/></div><div className="flex-1 min-w-0"><p>Scansiona il QR per scegliere il tuo colore.</p><a href={url} className="neon-cyan break-all">{url}</a><button className="btn-arcade rounded p-2 text-xs block mt-2" onClick={()=>navigator.clipboard.writeText(url).then(()=>setStatus("Link copiato")).catch(()=>setStatus("Copia manualmente il link"))}>Copia link</button></div></div><button className={btn} disabled={game.players.length<2||game.players.some(p=>!p.connected)} onClick={()=>publish(start(current.current))}>Avvia partita ({game.players.length}/10)</button></>}
+ {!guest&&room&&game.phase==="lobby"&&<><div className="flex flex-wrap gap-5 items-center"><div className="bg-white p-3 rounded"><QRCodeSVG value={url} size={180}/></div><div className="flex-1 min-w-0"><p>Scansiona il QR per scegliere il tuo colore.</p><p className="neon-gold">Giocatori: {game.players.length}/{game.capacity} · Mancano {Math.max(0,game.capacity-game.players.length)}</p><a href={url} className="neon-cyan break-all">{url}</a><button className="btn-arcade rounded p-2 text-xs block mt-2" onClick={()=>navigator.clipboard.writeText(url).then(()=>setStatus("Link copiato")).catch(()=>setStatus("Copia manualmente il link"))}>Copia link</button></div></div><button className={btn} disabled={game.players.length!==game.capacity||game.players.some(p=>!p.connected)} onClick={()=>publish(start(current.current))}>Avvia partita ({game.players.length}/{game.capacity})</button></>}
  {guest&&connected&&!player&&game.phase==="lobby"&&<form className="space-y-3" onSubmit={e=>{e.preventDefault();link.current?.send({kind:"join",name,color} satisfies Request);}}><label>Nome<input className="input-arcade block p-2 rounded w-full" value={name} onChange={e=>setName(e.target.value)} maxLength={30} required/></label><p>Scegli un colore disponibile</p><div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{GAME_COLORS.map(c=><button type="button" key={c.key} disabled={!available.some(a=>a.key===c.key)} aria-pressed={color===c.key} onClick={()=>setColor(c.key)} className="p-3 rounded border-2 disabled:opacity-25" style={{background:c.hex,color:c.textOnColor,borderColor:color===c.key?"white":"transparent"}}>{c.name}{color===c.key?" ✓":""}</button>)}</div><button className={btn} disabled={!name.trim()||!color||!available.some(c=>c.key===color)}>Entra in partita</button></form>}
  {guest&&connected&&!player&&game.phase!=="lobby"&&<p>Iscrizioni chiuse.</p>}
  {guest&&player&&game.phase==="lobby"&&<p className="neon-lime">Sei in partita! Attendi il presentatore.</p>}
