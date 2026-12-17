@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { StartInstructions } from "./StartInstructions";
 import { motion } from "framer-motion";
 import { useGameStore } from "@/hooks/game/useGameStore";
 import { GAME_COLORS, THEME_LIST, THEMES, applyThemeVars } from "@/lib/game/constants";
@@ -39,6 +40,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
   const toggleVoice = useGameStore((s) => s.toggleVoice);
 
   const [themeId, setThemeId] = useState<ThemeId>("arcadeScuro");
+  const [startRules,setStartRules] = useState(false);
   const [instructionsOpen, setInstructionsOpen] = useState(false);
   const [playerCount, setPlayerCount] = useState(3);
   const [useNames, setUseNames] = useState(false);
@@ -398,7 +400,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
 
           {/* START */}
           <button
-            onClick={handleStart}
+            onClick={()=>setStartRules(true)}
             className="btn-arcade-lime w-full min-h-[64px] px-3 py-3 rounded-lg text-xs sm:text-sm flex items-center justify-center gap-2 mt-auto"
           >
             <Dices className="w-5 h-5" />
@@ -419,6 +421,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
           <a href={"/multicolor?theme="+encodeURIComponent(themeId)} className="btn-arcade-lime w-full min-h-[64px] px-3 py-3 rounded-lg text-xs sm:text-sm flex items-center justify-center text-center mt-auto">AVVIA / RIPRENDI TOMBOLA MULTICOLOR</a>
         </section>
         </div>
+        {startRules&&<StartInstructions mode="local" onBack={()=>setStartRules(false)} onStart={()=>{setStartRules(false);handleStart();}}/>}
         <Dialog open={instructionsOpen} onOpenChange={setInstructionsOpen}>
           <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-3xl" style={{position:"fixed",top:"50%",left:"50%",zIndex:10001,background:"var(--arcade-panel)",borderColor:"var(--arcade-gold)",color:"var(--foreground)",maxHeight:"85dvh",overflowY:"auto",boxShadow:"0 16px 70px #000b"}}>
             <DialogHeader><DialogTitle className="font-display neon-gold text-lg">ISTRUZIONI</DialogTitle><DialogDescription>Regolamento delle due modalità</DialogDescription></DialogHeader>
@@ -465,9 +468,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
                     sceglie un numero libero a caso.
                   </li>
                   <li>
-                    <span className="neon-cyan">🔀 Cambia colore</span> — clicca
-                    una card scoperta e scambiane il colore con quello di una card
-                    coperta.
+                    <span className="neon-cyan">🔀 Cambia colore</span> — trova il simbolo per ottenere uno scambio: trasforma una carta avversaria scoperta nel tuo colore, se hai ancora una carta nascosta del tuo colore.
                   </li>
                   <li>
                     <span className="neon-cyan">🛡️ Copri 2</span> — trovando il
