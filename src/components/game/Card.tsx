@@ -15,6 +15,7 @@ interface CardProps {
   changeColorMode: boolean; // modalità "cambia colore" attiva?
   copri2Mode: boolean; // modalità "copri 2" attiva?
   onCardClick: (card: CardType) => void;
+  showNumberOnBack?: boolean;
 }
 
 export function Card({
@@ -27,6 +28,7 @@ export function Card({
   changeColorMode,
   copri2Mode,
   onCardClick,
+  showNumberOnBack = false,
 }: CardProps) {
   const isSpotlight = spotlightIndex === myIndex;
   const clickable =
@@ -130,6 +132,11 @@ export function Card({
               transition={{ delay: 0.35, type: "spring", stiffness: 200, damping: 14 }}
               className="relative z-10 flex flex-col items-center justify-center text-center w-full h-full px-0.5"
             >
+              {showNumberOnBack && (
+                <span className="font-display leading-none mb-0.5" style={{ color: card.color.textOnColor, fontSize: "clamp(0.55rem, 1.5vw, 1rem)" }}>
+                  {card.number}
+                </span>
+              )}
               {/* NOME COLORE — font-arcade (VT323, ~2x piu' stretto di Press
                   Start 2P) cosi' 'Arancione' entra in una card da ~70px senza
                   essere tagliato. whitespace-nowrap: niente capo. */}
