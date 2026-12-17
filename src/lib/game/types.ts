@@ -18,7 +18,7 @@ export interface GameColor {
   textOnColor: string; // colore testo leggibile sopra il colore
 }
 
-export type SymbolKind = "cambioGiro" | "copri2" | null;
+export type SymbolKind = "cambioGiro" | "copri2" | "cambiaColore" | null;
 
 export interface Card {
   id: string; // id univoco
@@ -80,7 +80,7 @@ export interface GameSoundState {
   voiceEnabled: boolean;
 }
 
-export type BonusWallet = { cover: number; reverse: number };
+export type BonusWallet = { cover: number; reverse: number; swap?: number };
 
 export interface GameState {
   phase: GamePhase;
