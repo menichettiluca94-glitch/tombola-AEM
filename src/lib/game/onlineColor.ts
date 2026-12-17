@@ -109,6 +109,7 @@ export function start(g: OnlineGame): OnlineGame {
     cards,
     phase: "playing",
     turn: 0,
+    direction: 1,
     bonus: Object.fromEntries(
       players.map((p) => [p.id, { cover: 0, reverse: 0 }]),
     ),
@@ -138,7 +139,7 @@ export function act(
 
   // CAMBIO GIRO
   if (action.kind === "reverse") {
-    if (wallet.reverse < 1) return g;
+    if (wallet.reverse < 1 || g.players.length < 3) return g;
     direction = direction === 1 ? -1 : 1;
     bonus = { ...bonus, [id]: { ...wallet, reverse: wallet.reverse - 1 } };
   } else if (action.kind === "cover") {
@@ -147,10 +148,11 @@ export function act(
 
     cards = cards.map((x) =>
       x.id === c.id
-        ? { ...x, revealed: false, covered: false, flippedAt: null }
+        ? { ...x, revealed: false, covered: false, flippedAt: null, symbol: null }
         : x,
     );
     bonus = { ...bonus, [id]: { ...wallet, cover: wallet.cover - 1 } };
+    if (last === c.number) last = null;
   } else if (action.kind === "swap") {
     const c = cards.find((c) => c.number === action.number && c.revealed);
     const target = g.players.find((p) => p.color.key === action.color)?.color;
@@ -179,14 +181,14 @@ export function act(
 
     cards = cards.map((x) =>
       x.id === c.id
-        ? { ...x, revealed: true, flippedAt: Date.now(), symbol: null }
+        ? { ...x, revealed: true, flippedAt: Date.now() }
         : x,
     );
     last = c.number;
     changed = [c.color];
 
     const owner = g.players.find((p) => p.color.key === c.color.key)!;
-    const w = g.bonus[owner.id];
+    const w = g.bonus[owner.id] ?? { cover: 0, reverse: 0 };
     if (c.symbol === "copri2")
       bonus = { ...bonus, [owner.id]: { ...w, cover: w.cover + 2 } };
     if (c.symbol === "cambioGiro")
