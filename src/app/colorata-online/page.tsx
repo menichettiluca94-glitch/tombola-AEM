@@ -101,11 +101,12 @@ export default function OnlineColor(){
   void poll();return()=>{stopped=true;clearTimeout(timer);wakeGuest.current=()=>{};};
  },[guest,connected,room]);
  async function join(){if(busy||!connected||!name.trim()||!color)return;setBusy(true);pending.current={id:crypto.randomUUID(),color,request:{kind:"join",name}};setStatus("Iscrizione in corso…");wakeGuest.current();}
- function send(action:OnlineAction){const p=game.players.find(p=>p.id===me);if(!p||!connected||pending.current?.request.kind==="action")return;pending.current={id:crypto.randomUUID(),color:p.color.key,request:{kind:"action",action,revision:game.revision}};wakeGuest.current();}
+ function send(action:OnlineAction){const p=game.players.find(p=>p.id===me);if(!p||!connected||pending.current?.request.kind==="action")return;setBusy(true);setStatus("Azione in corso…");pending.current={id:crypto.randomUUID(),color:p.color.key,request:{kind:"action",action,revision:game.revision}};wakeGuest.current();}
  const player=game.players.find(p=>p.id===me),turn=game.players[game.turn],mine=guest&&connected&&game.phase==="playing"&&turn?.id===me&&!!player;
  const available=GAME_COLORS.filter(c=>!game.players.some(p=>p.color.key===c.key));
  if(game.phase!=="lobby"&&(!guest||player)){
- return <><OnlineGameScreen game={game} me={me} canPlay={mine} host={!guest} send={send} onExit={()=>{stopSpeaking();useGameStore.getState().resetAll();location.href="/";}} onRestart={()=>{if(!guest){const g=current.current;publish(start({...g,phase:"lobby",wins:[],last:null,cards:[]}));}}}/>
+ return <><OnlineGameScreen game={game} me={me} canPlay={mine} waiting={busy} host={!guest} send={send} onExit={()=>{stopSpeaking();useGameStore.getState().resetAll();location.href="/";}} onRestart={()=>{if(!guest){const g=current.current;publish(start({...g,phase:"lobby",wins:[],last:null,cards:[]}));}}}/>
+ {guest&&connected&&!busy&&status!=="Collegato alla sala"&&<p role="status" className="fixed bottom-3 right-3 z-50 arcade-panel rounded p-3">{status}</p>}
  {guest&&!connected&&<div className="fixed bottom-3 right-3 z-[10000] arcade-panel p-3 rounded"><p>{status}</p><button className={btn} disabled={busy} onClick={()=>connect()}>Ricollegati</button></div>}
  {!guest&&turn&&!turn.connected&&game.phase==="playing"&&<button className="fixed bottom-3 right-3 z-50 btn-arcade p-3 rounded" onClick={()=>{const g=current.current;if(!g.players[g.turn]?.connected)publish({...g,turn:(g.turn+g.direction+g.players.length)%g.players.length,revision:g.revision+1});}}>Salta disconnesso</button>}
  </>;
