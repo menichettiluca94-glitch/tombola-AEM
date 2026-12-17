@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {StartInstructions} from "@/components/game/StartInstructions";
 import {QRCodeCanvas} from "qrcode.react";
 import Link from "next/link";
 import { useGameStore } from "@/hooks/game/useGameStore";
@@ -18,6 +19,10 @@ async function api(body:Record<string,unknown>):Promise<Reply>{
  return data;
 }
 export default function OnlineColor(){
+ const [accepted,setAccepted]=useState(false);
+ return accepted?<OnlineColorRoom/>:<StartInstructions mode="online" onStart={()=>setAccepted(true)} onBack={()=>{location.href="/";}}/>;
+}
+function OnlineColorRoom(){
  const [game,setGame]=useState<PublicGame>(()=>publicGame(initialGame()));
  const [room,setRoom]=useState(""),[url,setUrl]=useState(""),[guest,setGuest]=useState(false),[ready,setReady]=useState(false);
  const [name,setName]=useState(""),[color,setColor]=useState(""),[me,setMe]=useState(""),[status,setStatus]=useState(""),[busy,setBusy]=useState(false),[connected,setConnected]=useState(false);
