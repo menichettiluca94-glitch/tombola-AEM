@@ -36,9 +36,13 @@ export function BonusBar({
   const availableColors = config?.players.map(p => p.color).filter(c =>
     countRevealedForColor(cards,c) < config.cardsPerColor
   ) ?? [];
+  const turn = useGameViewStore(s => s.turnIndex);
+  const wallets = useGameViewStore(s => s.bonusByColor);
+  const own = config?.players[turn]?.color;
+  const swaps = own ? wallets?.[own.key]?.swap ?? 0 : 0;
   const selected = revealed.find(c => c.id === pendingChangeColorCardId);
-  const targets = availableColors.filter(c => c.key !== selected?.color.key);
-  const canSwap = revealed.some(c => availableColors.some(t => t.key !== c.color.key));
+  const targets = availableColors.filter(c => c.key === own?.key && c.key !== selected?.color.key);
+  const canSwap = swaps > 0 && revealed.some(c => c.color.key !== own?.key) && availableColors.some(c => c.key === own?.key);
   const canReverse = (config?.playerCount ?? 0) >= 3;
   const active = changeColorMode || copri2Mode;
 
@@ -58,7 +62,7 @@ export function BonusBar({
           if(changeColorMode){cancel();return;}
           cancel();setChangeColorMode(true);
         }}>
-          <Shuffle className="w-4 h-4"/> CAMBIA COLORE
+          <Shuffle className="w-4 h-4"/> CAMBIA COLORE <span className="rounded px-1.5 bg-black/40">{swaps}</span>
         </button>
         <button type="button" className={cn(button,copri2Mode?"btn-arcade-lime":"btn-arcade")} disabled={blocked||cover<=0||!revealed.length} aria-pressed={copri2Mode} onClick={()=>{
           if(copri2Mode){cancel();return;}
@@ -73,7 +77,7 @@ export function BonusBar({
         <span className="font-arcade neon-cyan text-sm">Giro {direction===1?"↻":"↺"}</span>
       </div>
       <div className="text-sm font-arcade text-muted-foreground flex flex-wrap gap-x-4 gap-y-1">
-        <span><b className="text-foreground">Cambia colore:</b> {canSwap?"scambia una carta scoperta con un colore ancora coperto.":"serve una carta scoperta e un altro colore ancora coperto."}</span>
+        <span><b className="text-foreground">Cambia colore:</b> {swaps===0?"trova il simbolo per ottenere uno scambio.":canSwap?"trasforma una carta avversaria nel tuo colore.":"serve una carta avversaria scoperta e una tua ancora nascosta."}</span>
         <span><b className="text-foreground">Copri 2:</b> {cover>0?cover+" coperture disponibili; puoi ricoprire carte scoperte.":"trova il simbolo per ottenere 2 coperture."}</span>
         <span><b className="text-foreground">Cambio giro:</b> {!canReverse?"utile da 3 giocatori.":reverse>0?"inverte i prossimi turni, senza saltare quello attuale.":"trova il simbolo per invertire il giro."}</span>
       </div>
@@ -84,7 +88,7 @@ export function BonusBar({
        copri2Mode?<p role="status" className="neon-cyan">Scegli una carta scoperta da coprire ({cover} rimaste). La carta tornerà selezionabile.</p>:null}
       {!blocked&&changeColorMode&&selected&&(
         <div className="border border-border rounded-lg p-2 space-y-2">
-          <p className="neon-gold">Carta {selected.number} · {selected.color.name}. Scegli il nuovo colore:</p>
+          <p className="neon-gold">Carta {selected.number} · {selected.color.name}. Conferma il cambio nel tuo colore:</p>
           <div className="flex flex-wrap gap-2">
             {targets.map(c=><button type="button" key={c.key} className="rounded-lg px-3 py-2 font-bold border border-black/40" style={{background:c.hex,color:c.textOnColor}} onClick={()=>{applyChangeColor(selected.id,c.key);cancel();}}>{c.name}</button>)}
             {!targets.length&&<p>Nessun altro colore disponibile. Scegli un’altra carta o annulla.</p>}
