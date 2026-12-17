@@ -471,13 +471,10 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
                   </li>
                   <li>
                     <span className="neon-cyan">🛡️ Copri 2</span> — trovando il
-                    simbolo, guadagni coperture: clicca card scoperte per
-                    riportarle allo stato iniziale.
+                    simbolo, il giocatore del colore scoperto guadagna 2 coperture da usare nel proprio turno. Clicca carte scoperte per riportarle allo stato iniziale.
                   </li>
                   <li>
-                    <span className="neon-cyan">🔁 Cambio giro</span> — simbolo
-                    fisico: il giocatore riceve una carta da usare a tavolo
-                    quando vuole.
+                    <span className="neon-cyan">🔁 Cambio giro</span> — il giocatore del colore scoperto riceve un bonus da usare nel proprio turno per invertire i prossimi turni (da 3 giocatori).
                   </li>
                 </ul>
               </Step>
