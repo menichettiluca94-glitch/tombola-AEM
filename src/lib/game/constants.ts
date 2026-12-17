@@ -44,7 +44,7 @@ export function getDistribution(playerCount: number) {
 }
 
 // Configurazione simboli bonus nascosti.
-// ~12% delle card porta un simbolo, distribuito tra "cambioGiro" e "copri2".
+// ~12% delle card porta un simbolo, distribuito tra "cambioGiro", "copri2" e "cambiaColore".
 export const SYMBOL_RATE = 0.12;
 
 // Temi disponibili. Iniziamo con "arcadeScuro" e lasciamo la struttura pronta per aggiungerne altri.
