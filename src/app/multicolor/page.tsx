@@ -6,12 +6,23 @@ import { useGameStore } from "@/hooks/game/useGameStore";
 import {GAME_COLORS,THEME_LIST,applyThemeVars} from "@/lib/game/constants";
 import {PRIZES,initial,makePlayer,draw,score,rowPoints,prizePoints,type Round,type Player} from "@/lib/game/multicolor";
 import { speak, stopSpeaking } from "@/lib/sound/voice";
+import { unlockAudio, playFlip, playClick } from "@/lib/sound/audio";
 import { Card } from "@/components/game/Card";
-import { BookOpen } from "lucide-react";
+import { BookOpen, Volume2, VolumeX } from "lucide-react";
 import { SMORFIA } from "@/lib/game/smorfia";
 const btn="btn-arcade-lime px-4 py-3 rounded-lg text-xs disabled:opacity-40";
 const colorOf=(key:string)=>GAME_COLORS.find(c=>c.key===key)??GAME_COLORS[0];
 const colorName=(key:string)=>key==="verdeAcqua"?"Verde acqua":colorOf(key).name;
+
+function announceDraw(round: Round, previousWins: number) {
+  const last = round.drawn.at(-1);
+  if (!last) return;
+  const meaning = last.significato ?? SMORFIA[last.number]?.significato;
+  speak("Numero " + last.number + (meaning ? ", " + meaning : "") + ", " + colorName(last.color), { interrupt: true });
+  for (const w of round.wins.slice(previousWins)) {
+    speak(w.names.join(", ") + " ha fatto " + PRIZES[w.stage] + "! " + (w.position ? w.position + "° posto!" : ""), { interrupt: false });
+  }
+}
 type Reply = {error?:string;round?:Round;player?:Player|null;players?:Player[];revision?:number;count?:number;requests?:{id:string;name:string}[]};
 type HostSession = { room:string; secret:string; round:Round; players:Player[]; revision:number };
 type GuestSession = { token:string; name:string; player:Player; round:Round; count:number };
@@ -47,6 +58,9 @@ export default function Multicolor(){
  const [savedHost,setSavedHost]=useState<HostSession|null>(null);
  const [savedGuest,setSavedGuest]=useState("");
  const [storageWarning,setStorageWarning]=useState(false);
+ const [guestAudio,setGuestAudio]=useState(false);
+ const audioActive=useRef(false);
+ const heardDraws=useRef(0),heardWins=useRef(0);
  const smorfiaList=useGameStore(s=>s.smorfiaList);
  const current=useRef<Round>(initial()),roster=useRef<Player[]>([]),secret=useRef(""),token=useRef(""),seenWins=useRef(0),wake=useRef<()=>void>(()=>{}),dirty=useRef(false),synced=useRef(false);
  const revision=useRef(0);
@@ -80,6 +94,32 @@ export default function Multicolor(){
   setReady(true);
  },[]);
  useEffect(()=>{document.documentElement.dataset.theme=round.theme;applyThemeVars(round.theme);},[round.theme]);
+ useEffect(()=>()=>{stopSpeaking();},[]);
+
+ // Sui telefoni il suono deve partire direttamente da un tocco.
+ function toggleGuestAudio(){
+  if(audioActive.current){
+   audioActive.current=false;setGuestAudio(false);stopSpeaking();return;
+  }
+  unlockAudio();
+  audioActive.current=true;setGuestAudio(true);
+  heardDraws.current=round.drawn.length;heardWins.current=round.wins.length;
+  playClick();
+  speak("Audio attivato", {interrupt:true});
+ }
+
+ // Una risposta di polling ripetuta non deve riprodurre nuovamente la voce.
+ // Al rientro non vengono annunciati tutti i numeri già estratti.
+ useEffect(()=>{
+  if(!guest)return;
+  const newDraw=round.drawn.length>heardDraws.current;
+  const oldWins=heardWins.current;
+  heardDraws.current=round.drawn.length;heardWins.current=round.wins.length;
+  if(audioActive.current&&newDraw){
+   playFlip();
+   announceDraw(round,oldWins);
+  }
+ },[guest,round]);
  useEffect(()=>{if(round.wins.length>seenWins.current){const first=seenWins.current;seenWins.current=round.wins.length;setAlertIndex(i=>i??first);}},[round.wins.length]);
 
  // Ogni cambiamento viene salvato PRIMA della sincronizzazione con il server.
@@ -172,7 +212,11 @@ export default function Multicolor(){
     const out=await api({kind:registered?"guest":"join",room,token:token.current,name});
     if(stopped)return;
     if(out.round){
-     if(!received)seenWins.current=out.round.wins.length;
+     if(!received){
+      seenWins.current=out.round.wins.length;
+      heardDraws.current=out.round.drawn.length;
+      heardWins.current=out.round.wins.length;
+     }
      setRound(out.round);finalReceived=out.round.closed;received=true;
     }
     if(typeof out.count==="number")setCount(out.count);
@@ -204,10 +248,7 @@ export default function Multicolor(){
    last.significato=smorfiaList[last.number]?.significato??SMORFIA[last.number]?.significato;
   }
   publish(result);
-  if(voice&&last){
-   speak("Numero "+last.number+(last.significato?", "+last.significato:"")+", "+colorName(last.color),{interrupt:true});
-   for(const w of result.wins.slice(prev.wins.length))speak(w.names.join(", ")+" ha fatto "+PRIZES[w.stage]+"! "+(w.position?w.position+"° posto!":""),{interrupt:false});
-  }
+  if(voice&&last)announceDraw(result,prev.wins.length);
  }
   const placements = round.placements ?? [];
  const myPlacement = placements.find((p) => p.id === me?.id);
@@ -227,15 +268,25 @@ export default function Multicolor(){
       className="arcade-panel rounded-xl p-4 flex flex-wrap gap-4 items-center"
       aria-live="polite"
     >
-      <div
-        className="w-24 h-24 rounded-full flex flex-col items-center justify-center font-bold"
-        style={{
-          background: last ? colorOf(last.color).hex : "var(--arcade-panel)",
-          color: last ? colorOf(last.color).textOnColor : "var(--arcade-gold)",
-        }}
-      >
-        <span className="text-4xl">{last?.number ?? "—"}</span>
-        <span>{last ? colorName(last.color) : ""}</span>
+      <div className="w-24 sm:w-28 shrink-0">
+        {last ? (
+          <Card
+            key={last.number}
+            card={{id:String(last.number),number:last.number,color:colorOf(last.color),symbol:null,revealed:true,covered:false,flippedAt:null}}
+            myIndex={0}
+            isTarget={false}
+            isCharging={false}
+            isSpinning={false}
+            spotlightIndex={null}
+            changeColorMode={false}
+            copri2Mode={false}
+            onCardClick={()=>{}}
+            showNumberOnBack
+            featured
+          />
+        ) : (
+          <div className="aspect-square rounded-lg border-2 border-[rgba(255,45,149,0.35)] bg-gradient-to-br from-[#1a1a2e] to-[#0d0d18] flex items-center justify-center font-display neon-pink text-xl">—</div>
+        )}
       </div>
       <div>
         <h2 className="font-display neon-gold text-xs mb-2">
@@ -329,7 +380,27 @@ export default function Multicolor(){
     );
   }
  return <main className={(guest?"max-w-6xl":"max-w-[1500px]")+" mx-auto p-3 sm:p-8 space-y-4"}>
- <header className="flex flex-wrap items-center justify-between gap-3"><Link href="/" className="neon-cyan" onClick={()=>{stopSpeaking();useGameStore.getState().resetAll();}}>← Home</Link><h1 className="font-display neon-pink text-lg sm:text-2xl">TOMBOLA MULTICOLOR</h1></header>
+ <header className="flex flex-wrap items-center justify-between gap-3">
+  <Link href="/" className="neon-cyan" onClick={()=>{stopSpeaking();useGameStore.getState().resetAll();}}>← Home</Link>
+  <h1 className="font-display neon-pink text-lg sm:text-2xl">TOMBOLA MULTICOLOR</h1>
+  {guest&&(
+   <button
+    type="button"
+    aria-pressed={guestAudio}
+    onClick={toggleGuestAudio}
+    className={(guestAudio?"btn-arcade":"btn-arcade-lime")+" w-full sm:w-auto flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-xs"}
+   >
+    {guestAudio?<Volume2 className="w-5 h-5"/>:<VolumeX className="w-5 h-5"/>}
+    {guestAudio?"Disattiva audio":"Abilita audio"}
+   </button>
+  )}
+  {!guest&&(
+   <button type="button" className="btn-arcade rounded p-2 text-xs" aria-pressed={voice} onClick={()=>{
+    if(voice){stopSpeaking();setVoice(false);}
+    else{unlockAudio();setVoice(true);speak("Voce attivata",{interrupt:true});}
+   }}>Voce {voice?"ON":"OFF"}</button>
+  )}
+ </header>
  {guest && lastDrawPanel}
  {!ready?<p>Caricamento…</p>:<section className="arcade-panel p-4 rounded-xl space-y-4">
  <p role="status">{status}</p>
@@ -339,7 +410,6 @@ export default function Multicolor(){
  {myPlacement && <p className="neon-gold font-display text-sm">🏆 Ti sei classificato al {myPlacement.position}° posto!</p>}
  <div className="space-y-2">{me.ticket.map((row,i)=><div key={i}><div className="grid grid-cols-9 gap-1">{row.map((c,j)=>{const pts=score(c,round.drawn),col=c?colorOf(c.color):null;return <div key={j} className="relative aspect-square rounded flex flex-col items-center justify-center font-bold min-w-0 border-2" aria-label={c?c.number+" "+colorName(c.color)+", "+pts+" punti":undefined} style={{background:col?.hex??"var(--arcade-panel)",color:col?.textOnColor??"inherit",borderColor:pts===2?"#a3ff12":pts===1?"#ffcf33":"transparent",opacity:c&&pts===0?0.48:1,boxShadow:pts===2?"inset 0 0 0 2px #fff,0 0 10px #a3ff12":pts===1?"inset 0 0 0 1px #fff,0 0 6px #ffcf33":"none"}}><span className={pts>0?"font-black underline decoration-2 underline-offset-2 text-base sm:text-2xl":"text-sm sm:text-xl"}>{c?.number??""}</span>{c&&<span className="hidden sm:block text-[9px] leading-none truncate max-w-full">{colorName(c.color)}</span>}{pts>0&&<span className="absolute -top-1 -right-1 rounded px-1 text-[10px] sm:text-xs font-black text-black shadow-md" style={{background:pts===2?"#a3ff12":"#ffcf33"}}>{pts===2?"✓✓":"✓"} +{pts}</span>}</div>;})}</div><p className="text-right neon-cyan font-bold">Riga {i+1}: {rowPoints(row,round.drawn)} punti{!tombolaStage&&!round.closed?" / "+round.points[round.stage]:""}</p></div>)}</div>
  </>}</>:<>
- <button className="btn-arcade rounded p-2 text-xs" onClick={()=>setVoice(v=>!v)}>Voce {voice?"ON":"OFF"}</button>
  {!round.drawn.length&&<div className="space-y-2"><h2 className="neon-gold">Soglie premi (configurabili prima della prima estrazione)</h2><div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{PRIZES.map((p,i)=><label key={p}>{p}<input className="input-arcade p-2 rounded w-full" type="number" min={i===0?1:round.points[i-1]+1} max={i===4?30:10-(3-i)} value={round.points[i]} onChange={e=>{const n=Number(e.target.value),lo=i===0?1:round.points[i-1]+1,hi=i===4?30:Math.min(10-(3-i),round.points[i+1]-1);if(Number.isInteger(n)&&n>=lo&&n<=hi)publish({...current.current,points:current.current.points.map((v,j)=>i===j?n:v)});}}/></label>)}</div><p className="text-sm text-muted-foreground">Soglie sopra 5 punti per riga o 15 per cartella potrebbero non essere raggiunte.</p></div>}
  {!room?<div className="flex flex-wrap gap-3">
   {savedHost&&<button className={btn} disabled={busy} onClick={resumeHost}>{savedHost.round.closed?"Rivedi ultima classifica":"Riprendi partita da banditore"}</button>}
