@@ -5,7 +5,7 @@ import type { ThemeId } from "./types";
 export const PRIZES = ["Ambo", "Terno", "Quaterna", "Cinquina", "Tombola"] as const;
 export const DEFAULT_POINTS = [2, 3, 4, 5, 15];
 
-export type Cell = { number: number; color: string };
+export type Cell = { number: number; color: string; significato?: string };
 export type Player = { id: string; name: string; ticket: (Cell | null)[][] };
 export type Win = { stage: number; names: string[]; number: number; position?: number };
 export type Placement = { id: string; name: string; position: number; number: number; drawIndex: number; points: number };
