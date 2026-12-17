@@ -9,6 +9,7 @@ import type {
   GameState,
   ThemeId,
   WinEvent,
+  BonusWallet,
 } from "@/lib/game/types";
 import {
   GAME_COLORS,
@@ -55,10 +56,25 @@ interface GameActions {
 
 type Store = GameState & GameActions;
 
+// I bonus appartengono al colore che li ha scoperti, non al turno successivo.
+function wallets(state: Store): Record<string, BonusWallet> {
+  const saved = state.bonusByColor ?? {};
+  const key = state.config?.players[state.turnIndex]?.color.key;
+  // Compatibilità con partite locali salvate prima dei portafogli individuali.
+  if (key && !Object.keys(saved).length && (state.copri2Available || state.cambioGiroAvailable)) {
+    return { [key]: { cover: state.copri2Available, reverse: state.cambioGiroAvailable } };
+  }
+  return saved;
+}
+function currentWallet(state: Store) {
+  const key = state.config?.players[state.turnIndex]?.color.key;
+  return { key, wallet: key ? wallets(state)[key] ?? { cover: 0, reverse: 0 } : { cover: 0, reverse: 0 } };
+}
+
 const initialSound = { sfxEnabled: true, musicEnabled: false, voiceEnabled: true };
 
 const initialState: GameState & { _hydrated: boolean; turnIndex: number; turnDirection: 1 | -1; smorfiaList: typeof SMORFIA } = {
-  ...{ phase: "setup", config: null, cards: [], calledNumbers: [], wins: [], lastWin: null, error: null, copri2Available: 0, cambioGiroAvailable: 0, isSpinning: false, spinTargetId: null, sound: initialSound } as GameState,
+  ...{ phase: "setup", config: null, cards: [], calledNumbers: [], wins: [], lastWin: null, error: null, copri2Available: 0, cambioGiroAvailable: 0, bonusByColor: {}, isSpinning: false, spinTargetId: null, sound: initialSound } as GameState,
   _hydrated: false,
   smorfiaList: SMORFIA,
   turnIndex: 0,
@@ -99,6 +115,7 @@ export const useGameStore = create<Store>()(
           error: null,
           copri2Available: 0,
           cambioGiroAvailable: 0,
+          bonusByColor: {},
           isSpinning: false,
           spinTargetId: null,
         });
@@ -138,9 +155,9 @@ export const useGameStore = create<Store>()(
 
       finalizeReveal: (cardId) => {
         const state = get();
-        if (!state.isSpinning) return;
+        if (!state.isSpinning || state.spinTargetId !== cardId || state.phase !== "playing") return;
         const card = state.cards.find((c) => c.id === cardId);
-        if (!card) {
+        if (!card || card.revealed || card.covered) {
           set({ isSpinning: false, spinTargetId: null });
           return;
         }
@@ -152,15 +169,15 @@ export const useGameStore = create<Store>()(
         );
         const calledNumbers = [...state.calledNumbers, card.number];
 
-        // aggiorna bonus disponibili in base al simbolo
-        let copri2Available = state.copri2Available;
-        let cambioGiroAvailable = state.cambioGiroAvailable;
-        if (card.symbol === "copri2") {
-          // "Copri 2" = permette di coprire 2 card, quindi +2
-          copri2Available += 2;
-        } else if (card.symbol === "cambioGiro") {
-          cambioGiroAvailable += 1;
-        }
+        const bonusByColor = { ...wallets(state) };
+        const key = card.color.key;
+        const earned = bonusByColor[key] ?? { cover: 0, reverse: 0 };
+        if (card.symbol === "copri2") bonusByColor[key] = { ...earned, cover: earned.cover + 2 };
+        if (card.symbol === "cambioGiro") bonusByColor[key] = { ...earned, reverse: earned.reverse + 1 };
+        const count = state.config?.playerCount ?? 1;
+        const turnIndex = (state.turnIndex + state.turnDirection + count) % count;
+        const nextKey = state.config?.players[turnIndex]?.color.key;
+        const nextWallet = nextKey ? bonusByColor[nextKey] ?? { cover: 0, reverse: 0 } : { cover: 0, reverse: 0 };
 
         // rileva vincita
         const alreadyWon = wonLevelsForColor(state.wins, card.color);
@@ -170,11 +187,12 @@ export const useGameStore = create<Store>()(
         set({
           cards: newCards,
           calledNumbers,
-          turnIndex: (state.turnIndex + state.turnDirection + (state.config?.playerCount ?? 1)) % (state.config?.playerCount ?? 1),
+          turnIndex,
           isSpinning: false,
           spinTargetId: null,
-          copri2Available,
-          cambioGiroAvailable,
+          bonusByColor,
+          copri2Available: nextWallet.cover,
+          cambioGiroAvailable: nextWallet.reverse,
           wins,
           lastWin: win,
         });
@@ -184,9 +202,10 @@ export const useGameStore = create<Store>()(
         // Inverte il colore di una card scoperta con quello di una card coperta
         // del colore desiderato.
         const state = get();
+        if (state.phase !== "playing" || state.isSpinning) return;
         const revealed = state.cards.find((c) => c.id === revealedCardId);
-        if (!revealed || !revealed.revealed) return;
-        const targetColor = GAME_COLORS.find((c) => c.key === targetColorKey);
+        if (!revealed || !revealed.revealed || revealed.covered) return;
+        const targetColor = state.config?.players.find((p) => p.color.key === targetColorKey)?.color;
         if (!targetColor) return;
         if (targetColor.key === revealed.color.key) return; // stesso colore
         const covered = findCoveredCardOfColor(state.cards, targetColor);
@@ -221,15 +240,16 @@ export const useGameStore = create<Store>()(
 
       applyCopri2: (cardId) => {
         const state = get();
-        if (state.copri2Available <= 0) return;
+        const { key, wallet } = currentWallet(state);
+        if (!key || state.phase !== "playing" || state.isSpinning || wallet.cover <= 0) return;
         const card = state.cards.find((c) => c.id === cardId);
-        if (!card || !card.revealed) return;
+        if (!card || !card.revealed || card.covered) return;
         // "Coprire" una card significa RESETTARLA allo stato iniziale:
         // torna a mostrare il numero, è di nuovo selezionabile dai giocatori.
         // La rimuoviamo anche dai numeri chiamati.
         const newCards = state.cards.map((c) =>
           c.id === cardId
-            ? { ...c, revealed: false, covered: false, flippedAt: null }
+            ? { ...c, revealed: false, covered: false, flippedAt: null, symbol: null }
             : c,
         );
         const calledNumbers = state.calledNumbers.filter(
@@ -238,26 +258,29 @@ export const useGameStore = create<Store>()(
         set({
           cards: newCards,
           calledNumbers,
-          copri2Available: state.copri2Available - 1,
+          bonusByColor: { ...wallets(state), [key]: { ...wallet, cover: wallet.cover - 1 } },
+          copri2Available: wallet.cover - 1,
         });
       },
 
-      useCambioGiro: () => {
-        const state = get();
-        if (state.cambioGiroAvailable <= 0) return;
-        set({ cambioGiroAvailable: state.cambioGiroAvailable - 1 });
-      },
+      useCambioGiro: () => get().reverseTurn(),
 
       reverseTurn: () => {
         const state = get();
-        if (state.isSpinning || !state.config || state.cambioGiroAvailable <= 0) return;
-        set({turnDirection: state.turnDirection === 1 ? -1 : 1, cambioGiroAvailable: state.cambioGiroAvailable - 1});
+        const { key, wallet } = currentWallet(state);
+        if (!key || state.phase !== "playing" || state.isSpinning || !state.config || state.config.playerCount < 3 || wallet.reverse <= 0) return;
+        set({
+          turnDirection: state.turnDirection === 1 ? -1 : 1,
+          bonusByColor: { ...wallets(state), [key]: { ...wallet, reverse: wallet.reverse - 1 } },
+          cambioGiroAvailable: wallet.reverse - 1,
+        });
       },
 
       consumeCopri2: () => {
         const state = get();
-        if (state.copri2Available <= 0) return;
-        set({ copri2Available: state.copri2Available - 1 });
+        const { key, wallet } = currentWallet(state);
+        if (!key || state.isSpinning || state.phase !== "playing" || wallet.cover <= 0) return;
+        set({ bonusByColor: { ...wallets(state), [key]: { ...wallet, cover: wallet.cover - 1 } }, copri2Available: wallet.cover - 1 });
       },
 
       dismissError: () => set({ error: null }),
@@ -280,6 +303,7 @@ export const useGameStore = create<Store>()(
           error: null,
           copri2Available: 0,
           cambioGiroAvailable: 0,
+          bonusByColor: {},
           isSpinning: false,
           spinTargetId: null,
         });
@@ -334,6 +358,7 @@ export const useGameStore = create<Store>()(
         wins: s.wins,
         copri2Available: s.copri2Available,
         cambioGiroAvailable: s.cambioGiroAvailable,
+        bonusByColor: s.bonusByColor,
         sound: s.sound,
       }),
       onRehydrateStorage: () => (state) => {
