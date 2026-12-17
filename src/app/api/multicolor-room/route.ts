@@ -12,11 +12,19 @@ const uuid =
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 
+// L'ID pubblico deriva dalla chiave privata del banditore.
+// Se la cache scade, solo chi conosce la chiave può ricreare la stanza.
+function roomFor(secretHash: string) {
+  const h = secretHash.slice(0, 32);
+  return "multi-" + [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join("-");
+}
+
 type Snapshot = {
   hostHash: string;
   round: Round;
   players: Player[];
   updated: number;
+  revision?: number;
 };
 
 const reply = (body: unknown, status = 200) =>
@@ -38,7 +46,7 @@ export async function POST(req: Request) {
 
     const cache = getCache({ namespace: "tombola-aem-multicolor-v1" }),
       key = x.room + ":state";
-    const old = (await cache.get(key)) as Snapshot | null;
+    let old = (await cache.get(key)) as Snapshot | null;
     const host =
       typeof x.secret === "string" && uuid.test(x.secret) ? hash(x.secret) : "";
 
@@ -55,15 +63,38 @@ export async function POST(req: Request) {
           round: initial(theme),
           players: [],
           updated: Date.now(),
+          revision: 0,
         } satisfies Snapshot,
         { ttl: 120 },
       );
       return reply({ ok: true });
     }
 
-    if (!old || (!old.round.closed && Date.now() - old.updated > 120000))
+    // RIPRISTINO: il banditore conserva cartelle e partita nel suo browser.
+    // Una semplice conoscenza dell'ID pubblico non è sufficiente al ripristino.
+    const write = Boolean(x.round && Array.isArray(x.players));
+    if (write && (
+      !Array.isArray(x.round.drawn) || x.round.drawn.length > 90 ||
+      !Array.isArray(x.round.wins) || !Array.isArray(x.round.points) ||
+      x.players.length > 100 ||
+      (x.revision !== undefined && (!Number.isSafeInteger(x.revision) || x.revision < 0))
+    )) return reply({ error: "Stato della partita non valido" }, 400);
+    if (x.kind === "host" && !old && write && host && roomFor(host) === x.room) {
+      if (x.players.length > 100)
+        return reply({ error: "Sala piena" }, 400);
+      old = {
+        hostHash: host,
+        round: x.round,
+        players: x.players,
+        revision: x.revision ?? 0,
+        updated: Date.now(),
+      };
+      await cache.set(key, old, { ttl: old.round.closed ? 900 : 120 });
+    }
+
+    if (!old || (x.kind !== "host" && !old.round.closed && Date.now() - old.updated > 120000))
       return reply(
-        { error: "Sala scaduta o presentatore non disponibile" },
+        { error: "Banditore non disponibile. Attendi che riprenda la partita." },
         404,
       );
 
@@ -72,20 +103,26 @@ export async function POST(req: Request) {
       if (host !== old.hostHash)
         return reply({ error: "Accesso non autorizzato" }, 403);
 
-      const write = Boolean(x.round && Array.isArray(x.players));
-      const state: Snapshot = write
+      // Una scheda con uno stato più vecchio non deve sovrascrivere quello recente.
+      const stale = write && (
+        (x.revision ?? 0) < (old.revision ?? 0) ||
+        x.round.drawn.length < old.round.drawn.length ||
+        (old.round.closed && !x.round.closed)
+      );
+      const state: Snapshot = write && !stale
         ? {
             hostHash: host,
             round: x.round,
             players: x.players,
             updated: Date.now(),
+            revision: x.revision ?? 0,
           }
         : old;
 
       if (state.players.length > 100)
         return reply({ error: "Sala piena" }, 400);
       // La classifica finale resta disponibile per 15 minuti dopo la chiusura.
-      if (write) await cache.set(key, state, { ttl: state.round.closed ? 900 : 120 });
+      if (write && !stale) await cache.set(key, state, { ttl: state.round.closed ? 900 : 120 });
 
       // Le richieste di iscrizione occupano slot indipendenti.
       // In caso di collisione il giocatore riprova fino alla conferma.
@@ -98,7 +135,7 @@ export async function POST(req: Request) {
               ),
             );
 
-      return reply({ requests: slots.filter(Boolean) });
+      return reply({ requests: slots.filter(Boolean), ...(stale ? { round: state.round, players: state.players, revision: state.revision ?? 0 } : {}) });
     }
 
     // ISCRIZIONE E AGGIORNAMENTO DELLA CARTELLA
