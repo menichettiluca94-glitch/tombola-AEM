@@ -414,9 +414,9 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
             {[3,0,24,0,42,0,67,0,88,0,14,0,35,0,56,0,75,89,8,19,29,0,49,59,0,0,0].map((n,i)=><div key={i} className="aspect-square rounded border border-border flex items-center justify-center text-xl" style={{background:n?GAME_COLORS[i%GAME_COLORS.length].hex:"var(--arcade-panel)",color:n?GAME_COLORS[i%GAME_COLORS.length].textOnColor:"inherit"}}>{n||""}</div>)}
           </div>
           <div className="space-y-2 bg-black/30 border border-border rounded-lg p-4">
-            <p>• Cartella da 15 numeri con colori casuali</p><p>• Accesso tramite QR code</p><p>• Estrazione numero e colore da 1 a 90</p><p>• Numero + colore: 2 punti · solo numero: 1 punto</p>
+            <p>• Cartella da 15 numeri con colori casuali</p><p>• Accesso e recupero cartella tramite QR code</p><p>• Estrazione numero e colore da 1 a 90</p><p>• Numero + colore: 2 punti · solo numero: 1 punto</p>
           </div>
-          <a href={"/multicolor?theme="+encodeURIComponent(themeId)} className="btn-arcade-lime w-full min-h-[64px] px-3 py-3 rounded-lg text-xs sm:text-sm flex items-center justify-center text-center mt-auto">AVVIA TOMBOLA MULTICOLOR</a>
+          <a href={"/multicolor?theme="+encodeURIComponent(themeId)} className="btn-arcade-lime w-full min-h-[64px] px-3 py-3 rounded-lg text-xs sm:text-sm flex items-center justify-center text-center mt-auto">AVVIA / RIPRENDI TOMBOLA MULTICOLOR</a>
         </section>
         </div>
         <Dialog open={instructionsOpen} onOpenChange={setInstructionsOpen}>
