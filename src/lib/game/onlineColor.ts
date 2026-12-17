@@ -26,7 +26,7 @@ export type OnlineGame = {
   wins: WinEvent[];
   last: number | null;
   revision: number;
-  bonus: Record<string, { cover: number; reverse: number }>;
+  bonus: Record<string, { cover: number; reverse: number; swap?: number }>;
 };
 
 export type OnlineAction =
@@ -155,7 +155,8 @@ export function act(
     if (last === c.number) last = null;
   } else if (action.kind === "swap") {
     const c = cards.find((c) => c.number === action.number && c.revealed);
-    const target = g.players.find((p) => p.color.key === action.color)?.color;
+    const target = g.players[g.turn]?.color;
+    if ((wallet.swap ?? 0) < 1 || target?.key !== action.color) return g;
     if (!c || !target || target.key === c.color.key) return g;
 
     const other = findCoveredCardOfColor(cards, target);
@@ -168,6 +169,7 @@ export function act(
           ? { ...x, color: c.color }
           : x,
     );
+    bonus = { ...bonus, [id]: { ...wallet, swap: (wallet.swap ?? 0) - 1 } };
     changed = [target, c.color];
   } else if (action.kind === "draw" || action.kind === "random") {
     const n =
@@ -189,6 +191,8 @@ export function act(
 
     const owner = g.players.find((p) => p.color.key === c.color.key)!;
     const w = g.bonus[owner.id] ?? { cover: 0, reverse: 0 };
+    if (c.symbol === "cambiaColore")
+      bonus = { ...bonus, [owner.id]: { ...w, swap: (w.swap ?? 0) + 1 } };
     if (c.symbol === "copri2")
       bonus = { ...bonus, [owner.id]: { ...w, cover: w.cover + 2 } };
     if (c.symbol === "cambioGiro")
