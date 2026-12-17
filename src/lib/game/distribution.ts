@@ -154,7 +154,7 @@ export function findCoveredCardOfColor(
   cards: Card[],
   color: GameColor,
 ): Card | undefined {
-  return cards.find((c) => !c.revealed && c.color.key === color.key);
+  return cards.find((c) => !c.revealed && !c.covered && c.color.key === color.key);
 }
 
 /** Mescola un array in place (utility). */
