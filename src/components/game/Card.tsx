@@ -16,6 +16,7 @@ interface CardProps {
   copri2Mode: boolean; // modalità "copri 2" attiva?
   onCardClick: (card: CardType) => void;
   showNumberOnBack?: boolean;
+  featured?: boolean;
 }
 
 export function Card({
@@ -29,6 +30,7 @@ export function Card({
   copri2Mode,
   onCardClick,
   showNumberOnBack = false,
+  featured = false,
 }: CardProps) {
   const isSpotlight = spotlightIndex === myIndex;
   const clickable =
@@ -133,7 +135,7 @@ export function Card({
               className="relative z-10 flex flex-col items-center justify-center text-center w-full h-full px-0.5"
             >
               {showNumberOnBack && (
-                <span className="font-display leading-none mb-0.5" style={{ color: card.color.textOnColor, fontSize: "clamp(0.55rem, 1.5vw, 1rem)" }}>
+                <span className="font-display leading-none mb-0.5" style={{ color: card.color.textOnColor, fontSize: featured ? "1.5rem" : "clamp(0.55rem, 1.5vw, 1rem)" }}>
                   {card.number}
                 </span>
               )}
@@ -144,7 +146,7 @@ export function Card({
                 className="font-arcade uppercase font-bold leading-none whitespace-nowrap"
                 style={{
                   color: card.color.textOnColor,
-                  fontSize: "clamp(0.55rem, 1.4vw, 0.95rem)",
+                  fontSize: featured ? "1.1rem" : "clamp(0.55rem, 1.4vw, 0.95rem)",
                   letterSpacing: 0,
                   textShadow:
                     "0 0 4px rgba(0,0,0,0.5), 1px 1px 0 rgba(0,0,0,0.4), -1px -1px 0 rgba(255,255,255,0.15)",
