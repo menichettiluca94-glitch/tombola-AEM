@@ -172,6 +172,7 @@ export const useGameStore = create<Store>()(
         const bonusByColor = { ...wallets(state) };
         const key = card.color.key;
         const earned = bonusByColor[key] ?? { cover: 0, reverse: 0 };
+        if (card.symbol === "cambiaColore") bonusByColor[key] = { ...earned, swap: (earned.swap ?? 0) + 1 };
         if (card.symbol === "copri2") bonusByColor[key] = { ...earned, cover: earned.cover + 2 };
         if (card.symbol === "cambioGiro") bonusByColor[key] = { ...earned, reverse: earned.reverse + 1 };
         const count = state.config?.playerCount ?? 1;
@@ -205,7 +206,9 @@ export const useGameStore = create<Store>()(
         if (state.phase !== "playing" || state.isSpinning) return;
         const revealed = state.cards.find((c) => c.id === revealedCardId);
         if (!revealed || !revealed.revealed || revealed.covered) return;
-        const targetColor = state.config?.players.find((p) => p.color.key === targetColorKey)?.color;
+        const { key, wallet } = currentWallet(state);
+        if (!key || key !== targetColorKey || (wallet.swap ?? 0) < 1) return;
+        const targetColor = state.config?.players[state.turnIndex]?.color;
         if (!targetColor) return;
         if (targetColor.key === revealed.color.key) return; // stesso colore
         const covered = findCoveredCardOfColor(state.cards, targetColor);
@@ -231,6 +234,7 @@ export const useGameStore = create<Store>()(
         }
         set({
           cards: newCards,
+          bonusByColor: { ...wallets(state), [key]: { ...wallet, swap: (wallet.swap ?? 0) - 1 } },
           wins: newWins,
           lastWin: newWins.length > winsBefore.length
             ? newWins[newWins.length - 1]
