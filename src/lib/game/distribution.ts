@@ -44,8 +44,8 @@ export function createDeck(playerCount: number): Card[] {
     const color = colorPool[i];
     let symbol: Card["symbol"] = null;
     if (symbolSlots.has(i)) {
-      // 50/50 tra cambioGiro e copri2
-      symbol = Math.random() < 0.5 ? "cambioGiro" : "copri2";
+      const kinds = playerCount < 3 ? (["copri2", "cambiaColore"] as const) : (["copri2", "cambioGiro", "cambiaColore"] as const);
+      symbol = kinds[Math.floor(Math.random() * kinds.length)];
     }
     cards.push({
       id: uid(),
