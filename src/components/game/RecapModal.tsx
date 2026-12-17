@@ -3,8 +3,8 @@
 import { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
-import { GAME_COLORS, WIN_LABELS, WIN_THRESHOLDS } from "@/lib/game/constants";
-import { countRevealedForColor, totalForColor } from "@/lib/game/distribution";
+import { WIN_LABELS, WIN_THRESHOLDS } from "@/lib/game/constants";
+import { countRevealedForColor } from "@/lib/game/distribution";
 import { BarChart3, Trophy, X } from "lucide-react";
 import type { WinLevel } from "@/lib/game/types";
 
@@ -36,7 +36,7 @@ export function RecapModal({
   }, [open, onOpenChange]);
 
   if (!config) return null;
-  const colors = GAME_COLORS.slice(0, config.playerCount);
+  const colors = config.players.map(p=>p.color);
 
   return (
     <AnimatePresence>
@@ -81,7 +81,7 @@ export function RecapModal({
             <div className="space-y-4 flex-1 overflow-y-auto pr-1">
               {colors.map((c) => {
                 const revealed = countRevealedForColor(cards, c);
-                const total = totalForColor(cards, c);
+                const total = config.cardsPerColor;
                 const pct = total > 0 ? Math.round((revealed / total) * 100) : 0;
                 const isTombola = revealed === total && total > 0;
                 return (
@@ -95,7 +95,7 @@ export function RecapModal({
                             boxShadow: `0 0 8px ${c.hex}`,
                           }}
                         />
-                        <span className="font-bold">{c.name}</span>
+                        <span className="font-bold">{config.players.find(p=>p.color.key===c.key)?.name||c.name}</span>
                         {isTombola && (
                           <Trophy className="w-5 h-5 neon-gold inline" />
                         )}
