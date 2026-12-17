@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { getGridColumns, WIN_LABELS } from "@/lib/game/constants";
+import { countRevealedForColor } from "@/lib/game/distribution";
 import {
   playSpinTick,
   playLand,
@@ -24,7 +25,7 @@ import { RecapModal } from "./RecapModal";
 import type { Card as CardType, WinLevel } from "@/lib/game/types";
 import { Sparkles, Repeat, ShieldX, X, BookOpen } from "lucide-react";
 
-export function GameScreen({ online = false, canPlay = true, identity }: { online?: boolean; canPlay?: boolean; identity?: {name:string;color:CardType["color"]} } = {}) {
+export function GameScreen({ online = false, canPlay = true, waiting = false, identity }: { online?: boolean; canPlay?: boolean; waiting?: boolean; identity?: {name:string;color:CardType["color"]} } = {}) {
   const gameApi = useGameViewApi();
   const cards = useGameViewStore((s) => s.cards);
   const config = useGameViewStore((s) => s.config);
@@ -35,6 +36,12 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
   const lastWin = useGameViewStore((s) => s.lastWin);
   const sound = useGameViewStore((s) => s.sound);
   const applyCopri2 = useGameViewStore((s) => s.applyCopri2);
+  const turnIndex = useGameViewStore(s=>s.turnIndex);
+  const phase = useGameViewStore(s=>s.phase);
+  const wallets = useGameViewStore(s=>s.bonusByColor);
+  const cover = useGameViewStore(s=>s.copri2Available);
+  const reverse = useGameViewStore(s=>s.cambioGiroAvailable);
+  const canAct = canPlay && phase === "playing" && !waiting && !isSpinning;
 
   // Preleviamo la lista della smorfia persistente dallo store globale
   const smorfiaList = useGameViewStore((s) => s.smorfiaList);
@@ -49,6 +56,16 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
   const [pendingChangeColorCardId, setPendingChangeColorCardId] = useState<
     string | null
   >(null);
+
+  // Le modalità di selezione non passano mai al giocatore successivo.
+  useEffect(()=>{
+    setChangeColorMode(false);
+    setCopri2Mode(false);
+    setPendingChangeColorCardId(null);
+  },[turnIndex,canPlay,isSpinning,phase]);
+  useEffect(()=>{
+    if(cover<=0)setCopri2Mode(false);
+  },[cover]);
 
   // modale simbolo trovato
   const [symbolPopup, setSymbolPopup] = useState<{
@@ -184,10 +201,10 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
         const smorfiaInfo = st.smorfiaList[targetCard.number];
 
         const stAfter = gameApi.getState();
-        const newWin = stAfter.lastWin;
+        const newWin = stAfter.wins.length > st.wins.length ? stAfter.wins.at(-1) : null;
 
-        if (revealedCard.symbol && st.sound.sfxEnabled) {
-          scheduleAnnouncement(() => playSymbol(), 400);
+        if (revealedCard.symbol) {
+          if(st.sound.sfxEnabled)scheduleAnnouncement(() => playSymbol(), 400);
           scheduleAnnouncement(() => {
             setSymbolPopup({
               kind: revealedCard.symbol!,
@@ -266,38 +283,35 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
       e.preventDefault();
       const n = parseInt(inputValue, 10);
       if (Number.isNaN(n)) return;
-      if (!canPlay) return;
+      if (!canAct || changeColorMode || copri2Mode) return;
       callNumber(n);
       setInputValue("");
       if (sound.sfxEnabled) playClick();
     },
-    [inputValue, callNumber, sound.sfxEnabled, canPlay],
+    [inputValue, callNumber, sound.sfxEnabled, canAct, changeColorMode, copri2Mode],
   );
 
   // handler click su card (per modalità bonus)
   const handleCardClick = useCallback(
     (card: CardType) => {
-      if (!canPlay) return;
+      if (!canAct || !card.revealed || card.covered) return;
       if (changeColorMode) {
         setPendingChangeColorCardId(card.id);
         if (sound.sfxEnabled) playClick();
       } else if (copri2Mode) {
-        const prevAvailable = gameApi.getState().copri2Available;
+        if(gameApi.getState().copri2Available<=0)return;
         applyCopri2(card.id);
         if (sound.sfxEnabled) playSymbol();
-        // resta in modalità copri2 finché ci sono coperture disponibili;
-        // altrimenti esci dalla modalità
-        if (prevAvailable - 1 <= 0) {
-          setCopri2Mode(false);
-        }
       }
     },
-    [changeColorMode, copri2Mode, applyCopri2, sound.sfxEnabled, canPlay, gameApi],
+    [changeColorMode, copri2Mode, applyCopri2, sound.sfxEnabled, canAct, gameApi],
   );
 
   if (!config) return null;
 
   const cols = getGridColumns(cards.length);
+  const playerScores = config.players.map(p=>({ ...p, score:countRevealedForColor(cards,p.color) }));
+  const swapColors = playerScores.filter(p=>p.score<config.cardsPerColor).map(p=>p.color.key);
 
   // ultimo numero chiamato
   const lastCalled =
@@ -368,13 +382,13 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 placeholder="N°"
-                disabled={isSpinning || !canPlay}
+                disabled={!canAct || changeColorMode || copri2Mode}
                 autoFocus={!online}
                 className="input-arcade w-28 sm:w-36 py-2.5 px-3 rounded-lg text-xl"
               />
               <button
                 type="submit"
-                disabled={isSpinning || !inputValue || !canPlay}
+                disabled={!canAct || !inputValue || changeColorMode || copri2Mode}
                 className="btn-arcade-lime px-5 py-2.5 rounded-lg text-xs sm:text-sm"
               >
                 GIRA!
@@ -382,8 +396,27 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
             </form>
           </div>
 
+          <section aria-label="Punteggi giocatori" className="space-y-1">
+            <h2 className="font-display neon-gold text-xs">PUNTEGGI <span className="font-arcade text-muted-foreground text-sm">· 1 punto per carta scoperta</span></h2>
+            <div className="flex flex-wrap gap-1.5">
+            {playerScores.map((p,i)=>{
+              const wallet=wallets?.[p.color.key]??(i===turnIndex?{cover,reverse}:{cover:0,reverse:0});
+              return <div key={p.color.key} className="rounded-lg border-2 px-2 py-1.5 bg-black/40 flex-1 min-w-[105px] max-w-[190px]" style={{borderColor:p.color.hex,boxShadow:i===turnIndex?"0 0 10px "+p.color.hex:"none"}}>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="rounded-full w-3 h-3 shrink-0" style={{background:p.color.hex}}/>
+                  <span className="font-bold truncate" title={p.name||p.color.name}>{p.name||p.color.name}</span>
+                </div>
+                <div className="font-display text-sm neon-gold tabular-nums">{p.score}/{config.cardsPerColor}</div>
+                <div className="text-xs text-muted-foreground">Copri {wallet.cover} · Giro {wallet.reverse}</div>
+                {i===turnIndex&&<span className="text-xs neon-lime">DI TURNO</span>}
+              </div>;
+            })}
+            </div>
+          </section>
+
           <BonusBar
-            disabled={!canPlay}
+            disabled={!canPlay||phase!=="playing"}
+            waiting={waiting}
             changeColorMode={changeColorMode}
             setChangeColorMode={setChangeColorMode}
             copri2Mode={copri2Mode}
@@ -410,8 +443,8 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
                 isCharging={isCharging && spinTargetId === card.id}
                 isSpinning={isSpinning}
                 spotlightIndex={spotlightIndex}
-                changeColorMode={canPlay && changeColorMode}
-                copri2Mode={canPlay && copri2Mode}
+                changeColorMode={canAct && changeColorMode && swapColors.some(key=>key!==card.color.key)}
+                copri2Mode={canAct && copri2Mode && cover>0}
                 onCardClick={handleCardClick}
               />
             ))}
@@ -477,8 +510,8 @@ export function GameScreen({ online = false, canPlay = true, identity }: { onlin
                 </div>
                 <div className="font-arcade text-xs text-muted-foreground mt-1">
                   {symbolPopup.kind === "cambioGiro"
-                    ? "Ricevi una carta fisica da usare quando vuoi!"
-                    : "Ora puoi coprire 2 card: tornano allo stato iniziale (numero visibile e riselezionabile)."}
+                    ? "Il colore indicato riceve un Cambio giro, utilizzabile durante il proprio turno."
+                    : "Il colore indicato riceve 2 coperture da usare nel proprio turno: le carte tornano selezionabili."}
                 </div>
               </div>
               <button
