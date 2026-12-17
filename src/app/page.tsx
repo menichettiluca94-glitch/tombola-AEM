@@ -22,10 +22,11 @@ export default function Home() {
 
   // Applica il tema salvato in config su <html>
   useEffect(() => {
-    const themeId = config?.themeId ?? "arcadeScuro";
+    if (!config || phase !== "playing") return;
+    const themeId = config.themeId;
     document.documentElement.dataset.theme = themeId;
     applyThemeVars(themeId);
-  }, [config?.themeId]);
+  }, [config?.themeId, phase]);
 
   if (!mounted || !hydrated) {
     return <SetupScreen onNavigateToEdit={() => setCurrentView("edit")} />;
