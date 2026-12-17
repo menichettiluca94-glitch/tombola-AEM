@@ -46,14 +46,47 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
   const [useNames, setUseNames] = useState(false);
   const [names, setNames] = useState<string[]>(Array(10).fill(""));
 
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+
+  // Preferenze della Home indipendenti dalla partita e dal suo reset.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("aem-home-preferences-v1");
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (THEME_LIST.some(t => t.id === saved.themeId)) setThemeId(saved.themeId);
+        if (Number.isInteger(saved.playerCount) && saved.playerCount >= 2 && saved.playerCount <= 10) setPlayerCount(saved.playerCount);
+        if (typeof saved.useNames === "boolean") setUseNames(saved.useNames);
+        if (Array.isArray(saved.names)) setNames(Array.from({ length: 10 }, (_, i) => typeof saved.names[i] === "string" ? saved.names[i] : ""));
+      } else {
+        const config = useGameStore.getState().config;
+        if (config) {
+          setThemeId(config.themeId);
+          setPlayerCount(config.playerCount);
+          setUseNames(config.useNames);
+          setNames(Array.from({ length: 10 }, (_, i) => config.players[i]?.name ?? ""));
+        }
+      }
+    } catch { /* Il gioco resta utilizzabile anche senza storage. */ }
+    setPreferencesLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!preferencesLoaded) return;
+    try {
+      localStorage.setItem("aem-home-preferences-v1", JSON.stringify({ themeId, playerCount, useNames, names }));
+    } catch { /* Storage non disponibile. */ }
+  }, [preferencesLoaded, themeId, playerCount, useNames, names]);
+
   const activeColors = GAME_COLORS.slice(0, playerCount);
 
   // anteprima live del tema: applichiamo data-theme + variabili CSS su <html>
   // (variabili via JS perché Lightning CSS strippa :root[data-theme])
   useEffect(() => {
+    if (!preferencesLoaded) return;
     document.documentElement.dataset.theme = themeId;
     applyThemeVars(themeId);
-  }, [themeId]);
+  }, [themeId, preferencesLoaded]);
 
   // Le preferenze audio della Home sono le stesse della partita.
   useEffect(() => {
