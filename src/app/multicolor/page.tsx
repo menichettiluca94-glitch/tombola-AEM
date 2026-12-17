@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {StartInstructions} from "@/components/game/StartInstructions";
 import {QRCodeCanvas} from "qrcode.react";
 import Link from "next/link";
 import { useGameStore } from "@/hooks/game/useGameStore";
@@ -52,6 +53,10 @@ async function api(body:Record<string,unknown>):Promise<Reply>{
  const data=await res.json() as Reply;if(!res.ok)throw Error(data.error||"Errore sala");return data;
 }
 export default function Multicolor(){
+ const [accepted,setAccepted]=useState(false);
+ return accepted?<MulticolorRoom/>:<StartInstructions mode="multi" onStart={()=>setAccepted(true)} onBack={()=>{location.href="/";}}/>;
+}
+function MulticolorRoom(){
  const [round,setRound]=useState<Round>(initial),[players,setPlayers]=useState<Player[]>([]);
  const [room,setRoom]=useState(""),[url,setUrl]=useState(""),[guest,setGuest]=useState(false),[ready,setReady]=useState(false);
  const [name,setName]=useState(""),[me,setMe]=useState<Player|null>(null),[count,setCount]=useState(0),[status,setStatus]=useState(""),[busy,setBusy]=useState(false),[joined,setJoined]=useState(false),[voice,setVoice]=useState(true),[alertIndex,setAlertIndex]=useState<number|null>(null),[syncReady,setSyncReady]=useState(false);
