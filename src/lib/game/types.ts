@@ -80,6 +80,8 @@ export interface GameSoundState {
   voiceEnabled: boolean;
 }
 
+export type BonusWallet = { cover: number; reverse: number };
+
 export interface GameState {
   phase: GamePhase;
   config: GameConfig | null;
@@ -91,6 +93,7 @@ export interface GameState {
   // bonus di sessione
   copri2Available: number; // quante volte si può usare copri 2
   cambioGiroAvailable: number; // carte cambio giro accumulate
+  bonusByColor: Record<string, BonusWallet>; // bonus del singolo giocatore
   // flag animazione
   isSpinning: boolean;
   spinTargetId: string | null;
