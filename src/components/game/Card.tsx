@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ShieldX, Repeat } from "lucide-react";
+import { ShieldX, Repeat, Shuffle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Card as CardType } from "@/lib/game/types";
 
@@ -165,6 +165,8 @@ export function Card({
                 >
                   {card.symbol === "cambioGiro" ? (
                     <Repeat className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
+                  ) : card.symbol === "cambiaColore" ? (
+                    <Shuffle className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
                   ) : (
                     <ShieldX className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
                   )}
