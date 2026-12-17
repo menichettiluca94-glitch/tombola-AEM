@@ -23,7 +23,7 @@ import { WinModal } from "./WinModal";
 import { ErrorModal } from "./ErrorModal";
 import { RecapModal } from "./RecapModal";
 import type { Card as CardType, WinLevel } from "@/lib/game/types";
-import { Sparkles, Repeat, ShieldX, X, BookOpen } from "lucide-react";
+import { Sparkles, Repeat, ShieldX, X, BookOpen, Shuffle } from "lucide-react";
 
 export function GameScreen({ online = false, canPlay = true, waiting = false, identity }: { online?: boolean; canPlay?: boolean; waiting?: boolean; identity?: {name:string;color:CardType["color"]} } = {}) {
   const gameApi = useGameViewApi();
@@ -69,7 +69,7 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
 
   // modale simbolo trovato
   const [symbolPopup, setSymbolPopup] = useState<{
-    kind: "cambioGiro" | "copri2";
+    kind: "cambioGiro" | "copri2" | "cambiaColore";
     cardNumber: number;
     colorName: string;
   } | null>(null);
@@ -250,7 +250,7 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
               const symPhrase =
                 revealedCard.symbol === "cambioGiro"
                   ? `Evviva! ${revealedCard.color.name} ha trovato Cambio giro!`
-                  : `Complimenti! ${revealedCard.color.name} ha trovato Copri 2!`;
+                  : `Complimenti! ${revealedCard.color.name} ha trovato ${revealedCard.symbol === "cambiaColore" ? "Cambia colore" : "Copri 2"}!`;
               scheduleAnnouncement(() => {
                 speak(symPhrase, { interrupt: false });
               }, 4400);
@@ -260,7 +260,7 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
             const symPhrase =
               revealedCard.symbol === "cambioGiro"
                 ? `Evviva! ${revealedCard.color.name} ha trovato Cambio giro!`
-                : `Complimenti! ${revealedCard.color.name} ha trovato Copri 2!`;
+                : `Complimenti! ${revealedCard.color.name} ha trovato ${revealedCard.symbol === "cambiaColore" ? "Cambia colore" : "Copri 2"}!`;
             scheduleAnnouncement(() => {
               speak(symPhrase, { interrupt: false });
             }, 2200);
@@ -296,6 +296,9 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
     (card: CardType) => {
       if (!canAct || !card.revealed || card.covered) return;
       if (changeColorMode) {
+        const st = gameApi.getState();
+        const own = st.config?.players[st.turnIndex]?.color.key;
+        if (!own || card.color.key === own || !(st.bonusByColor?.[own]?.swap)) return;
         setPendingChangeColorCardId(card.id);
         if (sound.sfxEnabled) playClick();
       } else if (copri2Mode) {
@@ -311,7 +314,8 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
 
   const cols = getGridColumns(cards.length);
   const playerScores = config.players.map(p=>({ ...p, score:countRevealedForColor(cards,p.color) }));
-  const swapColors = playerScores.filter(p=>p.score<config.cardsPerColor).map(p=>p.color.key);
+  const ownColor = config.players[turnIndex]?.color.key;
+  const swaps = ownColor ? wallets?.[ownColor]?.swap ?? 0 : 0;
 
   // ultimo numero chiamato
   const lastCalled =
@@ -407,7 +411,7 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
                   <span className="font-bold truncate" title={p.name||p.color.name}>{p.name||p.color.name}</span>
                 </div>
                 <div className="font-display text-sm neon-gold tabular-nums">{p.score}/{config.cardsPerColor}</div>
-                <div className="text-xs text-muted-foreground">Copri {wallet.cover} · Giro {wallet.reverse}</div>
+                <div className="text-xs text-muted-foreground">Copri {wallet.cover} · Giro {wallet.reverse} · Colore {"swap" in wallet ? wallet.swap ?? 0 : 0}</div>
                 {i===turnIndex&&<span className="text-xs neon-lime">DI TURNO</span>}
               </div>;
             })}
@@ -443,7 +447,7 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
                 isCharging={isCharging && spinTargetId === card.id}
                 isSpinning={isSpinning}
                 spotlightIndex={spotlightIndex}
-                changeColorMode={canAct && changeColorMode && swapColors.some(key=>key!==card.color.key)}
+                changeColorMode={canAct && changeColorMode && swaps>0 && ownColor!==card.color.key}
                 copri2Mode={canAct && copri2Mode && cover>0}
                 onCardClick={handleCardClick}
               />
@@ -489,6 +493,8 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
               <div className="shrink-0">
                 {symbolPopup.kind === "cambioGiro" ? (
                   <Repeat className="w-8 h-8 neon-cyan" />
+                ) : symbolPopup.kind === "cambiaColore" ? (
+                  <Shuffle className="w-8 h-8 neon-cyan" />
                 ) : (
                   <ShieldX className="w-8 h-8 neon-gold" />
                 )}
@@ -503,7 +509,7 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
                 >
                   {symbolPopup.kind === "cambioGiro"
                     ? "CAMBIO GIRO!"
-                    : "COPRI 2!"}
+                    : symbolPopup.kind === "cambiaColore" ? "CAMBIA COLORE!" : "COPRI 2!"}
                 </div>
                 <div className="font-arcade text-sm text-foreground mt-0.5">
                   Carta {symbolPopup.cardNumber} ({symbolPopup.colorName})
@@ -511,7 +517,7 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
                 <div className="font-arcade text-xs text-muted-foreground mt-1">
                   {symbolPopup.kind === "cambioGiro"
                     ? "Il colore indicato riceve un Cambio giro, utilizzabile durante il proprio turno."
-                    : "Il colore indicato riceve 2 coperture da usare nel proprio turno: le carte tornano selezionabili."}
+                    : symbolPopup.kind === "cambiaColore" ? "Il colore indicato riceve uno scambio nel proprio colore." : "Il colore indicato riceve 2 coperture da usare nel proprio turno: le carte tornano selezionabili."}
                 </div>
               </div>
               <button
