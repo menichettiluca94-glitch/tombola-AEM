@@ -8,6 +8,7 @@ export const dynamic="force-dynamic";
 const cache=()=>getCache({namespace:"tombola-aem-color-https-v1"});
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
+const roomFor=(h:string)=>"color-"+h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20,32);
 type Command={id:string;playerId:string;color:string;sentAt:number;request:{kind:"join";name:string}|{kind:"action";action:OnlineAction;revision:number}|{kind:"heartbeat"}};
 type Snapshot={hostHash:string;game:PublicGame;acks:Record<string,{id:string;error?:string}>;updated:number};
 const response=(body:unknown,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
@@ -25,10 +26,14 @@ export async function POST(req:Request){
    const v:Snapshot={hostHash:host,game:x.game,acks:{},updated:Date.now()};
    await c.set(key,v,{ttl:90});return response({ok:true});
   }
+  if((!old||Date.now()-old.updated>90000)&&x.kind==="host"&&host&&roomFor(host)===x.room&&x.game&&Array.isArray(x.game.players)&&Array.isArray(x.game.cards)&&x.game.players.length<=10){
+   await c.set(key,{hostHash:host,game:x.game,acks:x.acks??{},updated:Date.now()} satisfies Snapshot,{ttl:90});
+   return response({commands:[]});
+  }
   if(!old||Date.now()-old.updated>90000)return response({error:"Sala non disponibile. Il presentatore deve rimanere online."},404);
   if(x.kind==="host"){
    if(host!==old.hostHash)return response({error:"Accesso non autorizzato"},403);
-   if(x.game){
+   if(x.game&&x.game.revision>=old.game.revision){
     await c.set(key,{hostHash:host,game:x.game,acks:x.acks??{},updated:Date.now()} satisfies Snapshot,{ttl:90});
    }
    const colors=(x.game??old.game).phase==="lobby"?GAME_COLORS.map(c=>c.key):(x.game??old.game).players.map((p:{color:{key:string}})=>p.color.key);
