@@ -202,15 +202,34 @@ export function GameHeader({ onOpenRecap, identity }: GameHeaderProps) {
 
     <AlertDialog.Root open={confirmation !== null} onOpenChange={open => { if (!open) setConfirmation(null); }}>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
+        <AlertDialog.Overlay
+          className="backdrop-blur-sm"
+          style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.7)" }}
+        />
         <AlertDialog.Content
-          className="fixed top-1/2 left-1/2 z-[10001] -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto arcade-panel rounded-2xl p-6 sm:p-8 text-center space-y-4 data-[state=open]:animate-in data-[state=open]:zoom-in-95 data-[state=open]:fade-in-0 duration-200"
-          style={{ borderColor: "var(--arcade-gold)", boxShadow: "0 0 32px color-mix(in srgb, var(--arcade-gold) 40%, transparent)" }}
+          // Il pannello arcade ha position: relative nel CSS globale.
+          // Manteniamo il posizionamento fisso sul contenitore esterno.
+          style={{
+            position: "fixed",
+            top: "50%",
+            left: "50%",
+            transform: "translate(-50%, -50%)",
+            zIndex: 10001,
+            width: "calc(100% - 2rem)",
+            maxWidth: "28rem",
+            maxHeight: "85vh",
+            overflowY: "auto",
+            borderRadius: "1rem",
+          }}
           onCloseAutoFocus={event => {
             event.preventDefault();
             if (previousFocus.current?.isConnected) previousFocus.current.focus();
           }}
         >
+          <div
+            className="arcade-panel rounded-2xl p-6 sm:p-8 text-center space-y-4"
+            style={{ borderColor: "var(--arcade-gold)", boxShadow: "0 0 32px color-mix(in srgb, var(--arcade-gold) 40%, transparent)" }}
+          >
           <div className="mx-auto w-16 h-16 rounded-full border-2 border-[var(--arcade-gold)] bg-black/40 flex items-center justify-center">
             <AlertTriangle className="w-8 h-8 neon-gold" />
           </div>
@@ -231,6 +250,7 @@ export function GameHeader({ onOpenRecap, identity }: GameHeaderProps) {
             <AlertDialog.Action className="btn-arcade border border-[var(--arcade-gold)] px-3 py-3 rounded-lg text-xs" onClick={confirmAction}>
               {confirmation === "restart" ? "NUOVA PARTITA" : "TORNA ALLA HOME"}
             </AlertDialog.Action>
+          </div>
           </div>
         </AlertDialog.Content>
       </AlertDialog.Portal>
