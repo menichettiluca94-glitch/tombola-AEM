@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import {StartInstructions} from "@/components/game/StartInstructions";
 import {QRCodeCanvas} from "qrcode.react";
 import Link from "next/link";
@@ -9,7 +10,7 @@ import {PRIZES,initial,makePlayer,draw,score,rowPoints,prizePoints,type Round,ty
 import { speak, stopSpeaking } from "@/lib/sound/voice";
 import { unlockAudio, playFlip, playClick } from "@/lib/sound/audio";
 import { Card } from "@/components/game/Card";
-import { BookOpen, Volume2, VolumeX } from "lucide-react";
+import { BookOpen, Volume2, VolumeX, AlertTriangle } from "lucide-react";
 import { SMORFIA } from "@/lib/game/smorfia";
 const btn="btn-arcade-lime px-4 py-3 rounded-lg text-xs disabled:opacity-40";
 const colorOf=(key:string)=>GAME_COLORS.find(c=>c.key===key)??GAME_COLORS[0];
@@ -61,6 +62,8 @@ function MulticolorRoom(){
  const [room,setRoom]=useState(""),[url,setUrl]=useState(""),[guest,setGuest]=useState(false),[ready,setReady]=useState(false);
  const [name,setName]=useState(""),[me,setMe]=useState<Player|null>(null),[count,setCount]=useState(0),[status,setStatus]=useState(""),[busy,setBusy]=useState(false),[joined,setJoined]=useState(false),[voice,setVoice]=useState(true),[alertIndex,setAlertIndex]=useState<number|null>(null),[syncReady,setSyncReady]=useState(false);
  const [savedHost,setSavedHost]=useState<HostSession|null>(null);
+ const [confirmation,setConfirmation]=useState<"new"|"close"|null>(null);
+ const previousFocus=useRef<HTMLElement|null>(null);
  const [savedGuest,setSavedGuest]=useState("");
  const [storageWarning,setStorageWarning]=useState(false);
  const [guestAudio,setGuestAudio]=useState(false);
@@ -152,9 +155,15 @@ function MulticolorRoom(){
   setStatus("Ripristino partita…");dirty.current=true;synced.current=false;setSyncReady(false);
   setRoom(savedHost.room);
  }
- async function host(){
+ function askConfirmation(action:"new"|"close"){
+  previousFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  setConfirmation(action);
+ }
+ async function host(confirmed=false){
   if(busy||room)return;
-  if(savedHost&&!savedHost.round.closed&&!confirm("Creare una nuova partita? Sostituirà il salvataggio precedente su questo browser."))return;
+  if(savedHost&&!savedHost.round.closed&&!confirmed){
+   askConfirmation("new");return;
+  }
   setBusy(true);setStatus("Creazione sala…");
   try{
    secret.current=crypto.randomUUID();
@@ -423,11 +432,11 @@ function MulticolorRoom(){
  {!room?<div className="flex flex-wrap gap-3">
   {savedHost&&<button className={btn} disabled={busy} onClick={resumeHost}>{savedHost.round.closed?"Rivedi ultima classifica":"Riprendi partita da banditore"}</button>}
   {savedGuest&&<a className="btn-arcade px-4 py-3 rounded-lg text-xs" href={roomLink(savedGuest)}>Rientra nella tua cartella</a>}
-  <button className={btn} disabled={busy} onClick={host}>{savedHost?"Crea nuova partita":"Crea partita"}</button>
+  <button className={btn} disabled={busy} onClick={()=>void host()}>{savedHost?"Crea nuova partita":"Crea partita"}</button>
  </div>:<>
  <p className="neon-gold">{players.length} / 100 giocatori iscritti</p>
  {!round.closed&&<div className="flex flex-wrap gap-4 items-center"><div className="bg-white p-2 rounded"><QRCodeCanvas value={url} size={240} marginSize={4}/></div><div className="flex-1 min-w-0"><p>{round.drawn.length?"Inquadra il QR per recuperare una cartella già iscritta.":"Inquadra il QR e ricevi una cartella con colori casuali."}</p><a href={url} className="neon-cyan break-all">{url}</a><button className="btn-arcade p-2 rounded text-xs block mt-2" onClick={()=>navigator.clipboard.writeText(url).then(()=>setStatus("Link copiato")).catch(()=>setStatus("Copia manualmente il link"))}>Copia link</button></div></div>}
- <p>{players.map(p=>p.name).join(" · ")||"In attesa di giocatori"}</p><div className="flex gap-2 flex-wrap"><button className={btn} disabled={!players.length||!syncReady||round.closed||round.drawn.length>=90||alertIndex!==null} onClick={next}>Estrai numero e colore</button><button className="btn-arcade rounded p-2 text-xs" disabled={round.closed} onClick={()=>{if(confirm("Terminare la partita?"))publish({...current.current,closed:true});}}>Chiudi partita e mostra classifica</button></div>
+ <p>{players.map(p=>p.name).join(" · ")||"In attesa di giocatori"}</p><div className="flex gap-2 flex-wrap"><button className={btn} disabled={!players.length||!syncReady||round.closed||round.drawn.length>=90||alertIndex!==null} onClick={next}>Estrai numero e colore</button><button className="btn-arcade rounded p-2 text-xs" disabled={round.closed} onClick={()=>askConfirmation("close")}>Chiudi partita e mostra classifica</button></div>
  {round.drawn.length===90&&!round.closed&&<p className="neon-gold">Tutti i 90 numeri sono usciti. Il banditore può chiudere la partita.</p>}
  </>}</>}
  </section>}
@@ -456,5 +465,37 @@ function MulticolorRoom(){
  )}
  {!!round.wins.length&&<section className="arcade-panel rounded-xl p-4"><h2 className="font-display neon-gold text-sm">Vincite</h2>{round.wins.map(w=><p key={w.stage+":"+w.number}>{winTitle(w)}: {w.names.join(", ")} · numero {w.number}</p>)}</section>}
  {!round.closed&&win&&<div role="dialog" aria-modal="true" className="fixed inset-0 z-[10000] bg-black/80 flex items-center justify-center p-4"><div className="rounded-xl p-6 text-center space-y-4 border-2 max-h-[85dvh] overflow-auto" style={{background:"var(--arcade-panel)",borderColor:"var(--arcade-gold)"}}><h2 className="font-display neon-gold text-xl">🏆 {winTitle(win)}!</h2><p className="text-2xl">{win.names.join(", ")}</p><button className={btn} onClick={()=>setAlertIndex(i=>i!==null&&i+1<round.wins.length?i+1:null)}>Continua</button></div></div>}
+ <AlertDialog.Root open={confirmation!==null} onOpenChange={open=>{if(!open)setConfirmation(null);}}>
+  <AlertDialog.Portal>
+   <AlertDialog.Overlay
+    className="backdrop-blur-sm"
+    style={{position:"fixed",inset:0,zIndex:10010,background:"rgba(0,0,0,0.7)"}}
+   />
+   <AlertDialog.Content
+    style={{position:"fixed",top:"50%",left:"50%",transform:"translate(-50%, -50%)",zIndex:10011,width:"calc(100% - 2rem)",maxWidth:"28rem",maxHeight:"85vh",overflowY:"auto",borderRadius:"1rem"}}
+    onCloseAutoFocus={event=>{event.preventDefault();if(previousFocus.current?.isConnected)previousFocus.current.focus();}}
+   >
+    <div className="arcade-panel rounded-2xl p-6 sm:p-8 text-center space-y-4" style={{borderColor:"var(--arcade-gold)",boxShadow:"0 0 32px color-mix(in srgb, var(--arcade-gold) 40%, transparent)"}}>
+     <div className="mx-auto w-16 h-16 rounded-full border-2 border-[var(--arcade-gold)] bg-black/40 flex items-center justify-center">
+      <AlertTriangle className="w-8 h-8 neon-gold"/>
+     </div>
+     <AlertDialog.Title className="font-display text-sm sm:text-base neon-gold leading-relaxed">
+      {confirmation==="new"?"NUOVA PARTITA?":"TERMINARE LA PARTITA?"}
+     </AlertDialog.Title>
+     <AlertDialog.Description className="font-arcade text-lg text-foreground leading-snug">
+      {confirmation==="new"?"La nuova partita sostituirà il salvataggio precedente su questo browser. Vuoi procedere?":"Non verranno estratti altri numeri e sarà mostrata la classifica finale a tutti i partecipanti."}
+     </AlertDialog.Description>
+     <div className="grid gap-3 sm:grid-cols-2 pt-2">
+      <AlertDialog.Cancel className="btn-arcade-lime px-3 py-3 rounded-lg text-xs">ANNULLA</AlertDialog.Cancel>
+      <AlertDialog.Action className="btn-arcade border border-[var(--arcade-gold)] px-3 py-3 rounded-lg text-xs" onClick={()=>{
+       const action=confirmation;setConfirmation(null);
+       if(action==="new")void host(true);
+       else if(action==="close"&&!current.current.closed)publish({...current.current,closed:true});
+      }}>{confirmation==="new"?"NUOVA PARTITA":"CHIUDI PARTITA"}</AlertDialog.Action>
+     </div>
+    </div>
+   </AlertDialog.Content>
+  </AlertDialog.Portal>
+ </AlertDialog.Root>
  </main>;
 }
