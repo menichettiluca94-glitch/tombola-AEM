@@ -88,23 +88,17 @@ export function totalForColor(cards: Card[], color: GameColor): number {
  * - terna = 3
  * - quaterna = 4
  * - cinquina = 5
- * - tombola = tutte le card del colore scoperte
+ * - tombola = totale delle card del colore meno 5
  */
-export function detectWin(
+export function detectWins(
   cards: Card[],
   color: GameColor,
   alreadyWonLevels: WinLevel[],
-): WinEvent | null {
+): WinEvent[] {
   const revealed = countRevealedForColor(cards, color);
   const total = totalForColor(cards, color);
 
-  // Tombola: tutte scoperte.
-  if (revealed === total && revealed >= 2) {
-    if (!alreadyWonLevels.includes("tombola")) {
-      return makeWin("tombola", color);
-    }
-    return null;
-  }
+  const wins: WinEvent[] = [];
 
   // Livelli intermedi in ordine crescente.
   const thresholds: { level: WinLevel; count: number }[] = [
@@ -115,10 +109,25 @@ export function detectWin(
   ];
   for (const t of thresholds) {
     if (revealed === t.count && !alreadyWonLevels.includes(t.level)) {
-      return makeWin(t.level, color);
+      wins.push(makeWin(t.level, color));
     }
   }
-  return null;
+
+  // La tombola può coincidere con terna o cinquina: registriamo entrambi
+  // i premi, lasciando la tombola come ultima vincita da mostrare.
+  if (total > 0 && revealed >= tombolaThreshold(total) && !alreadyWonLevels.includes("tombola")) {
+    wins.push(makeWin("tombola", color));
+  }
+  return wins;
+}
+
+export function tombolaThreshold(total: number): number {
+  return Math.max(1, total - 5);
+}
+
+// Compatibilità con chi richiede soltanto l'ultima vincita.
+export function detectWin(cards: Card[], color: GameColor, alreadyWonLevels: WinLevel[]): WinEvent | null {
+  return detectWins(cards, color, alreadyWonLevels).at(-1) ?? null;
 }
 
 function makeWin(level: WinLevel, color: GameColor): WinEvent {

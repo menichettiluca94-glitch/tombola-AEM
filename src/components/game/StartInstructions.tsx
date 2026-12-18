@@ -23,7 +23,7 @@ export function StartInstructions({ mode, onStart, onBack }: { mode: "local" | "
       </ol>:<ol className="list-decimal pl-5 space-y-2">
         <li>{mode==="online"?"Entra tramite QR, scegli nome e colore; il banditore avvia quando tutti sono collegati.":"Ogni giocatore ha un colore assegnato."}</li>
         <li>Durante il tuo turno scegli un numero libero oppure usa Random. Il colore scoperto vale un punto per il suo proprietario.</li>
-        <li>Ambo: 2 punti, terna: 3, quaterna: 4, cinquina: 5. Tombola: tutte le carte del tuo colore.</li>
+        <li>Ambo: 2 punti, terna: 3, quaterna: 4, cinquina: 5. Tombola: scopri il totale delle carte del tuo colore meno 5. Se hai 20 carte, ne bastano 15.</li>
         <li><b>Cambia colore:</b> trova il simbolo per ottenere uno scambio. Nel tuo turno trasforma una carta avversaria scoperta nel tuo colore, se hai ancora una carta nascosta del tuo colore.</li>
         <li><b>Copri 2:</b> trova il simbolo per ottenere due coperture; le carte tornano selezionabili.</li>
         <li><b>Cambio giro:</b> trova il simbolo per invertire l'ordine dei turni (da tre giocatori). I bonus appartengono al colore scoperto.</li>

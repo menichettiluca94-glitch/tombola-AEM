@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { WIN_LABELS, WIN_THRESHOLDS } from "@/lib/game/constants";
-import { countRevealedForColor } from "@/lib/game/distribution";
+import { countRevealedForColor, tombolaThreshold } from "@/lib/game/distribution";
 import { BarChart3, Trophy, X } from "lucide-react";
 import type { WinLevel } from "@/lib/game/types";
 
@@ -83,7 +83,7 @@ export function RecapModal({
                 const revealed = countRevealedForColor(cards, c);
                 const total = config.cardsPerColor;
                 const pct = total > 0 ? Math.round((revealed / total) * 100) : 0;
-                const isTombola = revealed === total && total > 0;
+                const isTombola = wins.some(w => w.color.key === c.key && w.level === "tombola");
                 return (
                   <div key={c.key} className="space-y-2">
                     <div className="flex items-center justify-between font-arcade text-xl">
@@ -145,7 +145,7 @@ export function RecapModal({
                             : "border-border text-muted-foreground opacity-50"
                         }`}
                       >
-                        {WIN_LABELS.tombola}
+                        {WIN_LABELS.tombola} ({tombolaThreshold(total)} punti)
                       </span>
                     </div>
                   </div>

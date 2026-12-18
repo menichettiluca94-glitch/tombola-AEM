@@ -485,8 +485,8 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
                 <span className="neon-lime">Terna</span> (3),{" "}
                 <span className="neon-lime">Quaterna</span> (4),{" "}
                 <span className="neon-lime">Cinquina</span> (5),{" "}
-                <span className="neon-gold">TOMBOLA!</span> (tutte le card di
-                quel colore). Parte una modale di vittoria + voce sintetica.
+                <span className="neon-gold">TOMBOLA!</span> (totale delle card di
+                quel colore meno 5). Parte una modale di vittoria + voce sintetica.
               </Step>
               <Step n={6} title="Numeri già detti">
                 Se un giocatore dice un numero già uscito o fuori range, appare

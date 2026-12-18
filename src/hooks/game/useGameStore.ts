@@ -18,7 +18,7 @@ import {
 } from "@/lib/game/constants";
 import {
   createDeck,
-  detectWin,
+  detectWins,
   findCoveredCardOfColor,
   getCardByNumber,
   pickRandomAvailableNumber,
@@ -182,8 +182,9 @@ export const useGameStore = create<Store>()(
 
         // rileva vincita
         const alreadyWon = wonLevelsForColor(state.wins, card.color);
-        const win = detectWin(newCards, card.color, alreadyWon);
-        const wins = win ? [...state.wins, win] : state.wins;
+        const newWins = detectWins(newCards, card.color, alreadyWon);
+        const win = newWins.at(-1) ?? null;
+        const wins = newWins.length ? [...state.wins, ...newWins] : state.wins;
 
         set({
           cards: newCards,
@@ -229,8 +230,7 @@ export const useGameStore = create<Store>()(
         const newWins: WinEvent[] = [...winsBefore];
         for (const col of [targetColor, revealed.color]) {
           const already = wonLevelsForColor(newWins, col);
-          const w = detectWin(newCards, col, already);
-          if (w) newWins.push(w);
+          newWins.push(...detectWins(newCards, col, already));
         }
         set({
           cards: newCards,
@@ -296,8 +296,10 @@ export const useGameStore = create<Store>()(
         const state = get();
         if (!state.config) return;
         const cards = createDeck(state.config.playerCount);
+        const { cardsPerColor, total } = getDistribution(state.config.playerCount);
         set({
           phase: "playing",
+          config: { ...state.config, cardsPerColor, totalCards: total },
           cards,
           calledNumbers: [],
           turnIndex: 0,

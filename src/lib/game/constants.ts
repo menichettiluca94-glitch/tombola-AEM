@@ -24,9 +24,9 @@ export const DISTRIBUTION: Record<
   number,
   { cardsPerColor: number; total: number }
 > = {
-  2: { cardsPerColor: 15, total: 30 },
-  3: { cardsPerColor: 15, total: 45 },
-  4: { cardsPerColor: 15, total: 60 },
+  2: { cardsPerColor: 20, total: 40 },
+  3: { cardsPerColor: 20, total: 60 },
+  4: { cardsPerColor: 20, total: 80 },
   5: { cardsPerColor: 14, total: 70 },
   6: { cardsPerColor: 10, total: 60 },
   7: { cardsPerColor: 10, total: 70 },

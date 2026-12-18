@@ -1,7 +1,7 @@
 import { GAME_COLORS } from "./constants";
 import {
   createDeck,
-  detectWin,
+  detectWins,
   wonLevelsForColor,
   pickRandomAvailableNumber,
   findCoveredCardOfColor,
@@ -210,8 +210,8 @@ export function act(
   // VERIFICA VINCITE
   const wins = [...g.wins];
   for (const color of changed) {
-    const w = detectWin(cards, color, wonLevelsForColor(wins, color));
-    if (w)
+    const newWins = detectWins(cards, color, wonLevelsForColor(wins, color));
+    for (const w of newWins)
       wins.push({
         ...w,
         playerName: g.players.find((p) => p.color.key === color.key)?.name,

@@ -3,6 +3,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { WIN_LABELS } from "@/lib/game/constants";
+import { tombolaThreshold } from "@/lib/game/distribution";
 import { Trophy, X, BookOpen } from "lucide-react";
 
 
@@ -81,7 +82,7 @@ export function WinModal() {
                   : `Il colore ${lastWin.color.name}`;
               })()}{" "}
               {lastWin.level === "tombola"
-                ? "ha completato tutte le sue carte!"
+                ? `ha raggiunto la tombola con ${config ? tombolaThreshold(config.cardsPerColor) : ""} carte del suo colore!`
                 : `ha scoperto ${countForLevel(lastWin.level)} carte uguali!`}
             </p>
 

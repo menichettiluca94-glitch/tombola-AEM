@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { getGridColumns, WIN_LABELS } from "@/lib/game/constants";
-import { countRevealedForColor } from "@/lib/game/distribution";
+import { countRevealedForColor, tombolaThreshold } from "@/lib/game/distribution";
 import {
   playSpinTick,
   playLand,
@@ -401,7 +401,7 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
           </div>
 
           <section aria-label="Punteggi giocatori" className="space-y-1">
-            <h2 className="font-display neon-gold text-xs">PUNTEGGI <span className="font-arcade text-muted-foreground text-sm">· 1 punto per carta scoperta</span></h2>
+            <h2 className="font-display neon-gold text-xs">PUNTEGGI <span className="font-arcade text-muted-foreground text-sm">· 1 punto per carta scoperta · Tombola a {tombolaThreshold(config.cardsPerColor)} punti</span></h2>
             <div className="flex flex-wrap gap-1.5">
             {playerScores.map((p,i)=>{
               const wallet=wallets?.[p.color.key]??(i===turnIndex?{cover,reverse}:{cover:0,reverse:0});
