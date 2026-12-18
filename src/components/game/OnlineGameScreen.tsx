@@ -14,7 +14,12 @@ export function OnlineGameScreen(props:Props){
  const queued=useRef<PublicGame|null>(null),applied=useRef<PublicGame|null>(null);
  const [store]=useState(()=>createStore<GameViewState>()((set,get)=>({
   ...useGameStore.getState(),phase:"playing",config:null,cards:[],calledNumbers:[],wins:[],lastWin:null,error:null,isSpinning:false,spinTargetId:null,
-  callNumber:n=>{if(latest.current.canPlay&&!latest.current.waiting)latest.current.send({kind:"draw",number:n});},
+  callNumber:n=>{
+   if(!latest.current.canPlay||latest.current.waiting)return;
+   const card=latest.current.game.cards.find(c=>c.number===n);
+   if(card?.revealed){set({error:`Il numero ${n} è già stato chiamato! Scegline un altro.`});return;}
+   latest.current.send({kind:"draw",number:n});
+  },
   pickRandom:()=>{if(latest.current.canPlay&&!latest.current.waiting)latest.current.send({kind:"random"});},
   applyChangeColor:(id,color)=>{if(latest.current.canPlay&&!latest.current.waiting)latest.current.send({kind:"swap",number:Number(id),color});},
   applyCopri2:id=>{if(latest.current.canPlay&&!latest.current.waiting)latest.current.send({kind:"cover",number:Number(id)});},

@@ -132,7 +132,7 @@ export const useGameStore = create<Store>()(
           return;
         }
         if (card.revealed || card.covered) {
-          set({ error: randomMockeryMessage() });
+          set({ error: `Il numero ${n} è già stato chiamato! ${randomMockeryMessage()}` });
           return;
         }
         // OK: avvia l'animazione di scorrimento verso questa card.

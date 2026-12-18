@@ -112,7 +112,12 @@ function OnlineColorRoom(){
     if(!player.connected)g={...g,players:g.players.map(p=>p.id===player.id?{...p,connected:true}:p)};
     if(cmd.request.kind==="action"){
      const next=cmd.request.revision===g.revision&&cmd.request.action?act(g,cmd.playerId,cmd.request.action):g;
-     if(next===g)error="Azione non valida o non è il tuo turno";else g=next;
+     if(next===g){
+      const action=cmd.request.action;
+      error=action?.kind==="draw"&&g.cards.some(c=>c.number===action.number&&c.revealed)
+       ? "Il numero "+action.number+" è già stato chiamato! Scegline un altro."
+       : "Azione non valida o non è il tuo turno";
+     }else g=next;
     }
    }
    ack.current[cmd.playerId]={id:cmd.id,error};dirty.current=true;
