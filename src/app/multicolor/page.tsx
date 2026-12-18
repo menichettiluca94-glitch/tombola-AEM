@@ -212,11 +212,15 @@ function MulticolorRoom(){
  useEffect(()=>{
   if(!guest||!room||!joined)return;
   let stopped=false,timer:ReturnType<typeof setTimeout>,registered=false,finalReceived=false,received=false;
+  let latest= -1, latestWins= -1, failures=0;
   async function poll(){
    try{
     const out=await api({kind:registered?"guest":"join",room,token:token.current,name});
     if(stopped)return;
+    failures=0;
+    if(out.round&&(out.round.drawn.length<latest||out.round.wins.length<latestWins)){timer=setTimeout(poll,500);return;}
     if(out.round){
+     latest=out.round.drawn.length;latestWins=out.round.wins.length;
      if(!received){
       seenWins.current=out.round.wins.length;
       heardDraws.current=out.round.drawn.length;
@@ -237,10 +241,10 @@ function MulticolorRoom(){
      }
     }else setStatus("Generazione cartella…");
    }catch(e){
-    if(stopped)return;setStatus(String(e));setBusy(false);
+    if(stopped)return;failures++;setStatus("Connessione in ripristino… "+String(e));setBusy(false);
     if(String(e).includes("Iscrizioni chiuse")||String(e).includes("Sala piena")){setJoined(false);return;}
    }
-   if(!stopped&&!finalReceived)timer=setTimeout(poll,registered?1500:700);
+   if(!stopped&&!finalReceived)timer=setTimeout(poll,failures?Math.min(5000,1000*failures)+Math.random()*400:(registered?1500:700)+Math.random()*250);
   }
   void poll();return()=>{stopped=true;clearTimeout(timer);};
  },[guest,room,joined,name]);
