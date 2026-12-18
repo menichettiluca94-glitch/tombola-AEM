@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import {getCache} from "@vercel/functions";
 import {createHash} from "node:crypto";
 import {GAME_COLORS} from "@/lib/game/constants";
@@ -33,6 +34,7 @@ export async function POST(req:Request){
   if(!old||Date.now()-old.updated>90000)return response({error:"Sala non disponibile. Il presentatore deve rimanere online."},404);
   if(x.kind==="host"){
    if(host!==old.hostHash)return response({error:"Accesso non autorizzato"},403);
+   if(x.game&&(x.game.revision<old.game.revision||(x.game.revision===old.game.revision&&!isDeepStrictEqual(x.game,old.game))))return response({error:"Stato banditore non aggiornato. Chiudi le altre schede e riprendi la partita dal salvataggio più recente."},409);
    if(x.game&&x.game.revision>=old.game.revision){
     await c.set(key,{hostHash:host,game:x.game,acks:x.acks??{},updated:Date.now()} satisfies Snapshot,{ttl:90});
    }

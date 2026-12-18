@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import {acquireHostLock} from "@/lib/game/hostLock";
 import {StartInstructions} from "@/components/game/StartInstructions";
 import {QRCodeCanvas} from "qrcode.react";
 import Link from "next/link";
@@ -72,6 +73,8 @@ function MulticolorRoom(){
  const smorfiaList=useGameStore(s=>s.smorfiaList);
  const current=useRef<Round>(initial()),roster=useRef<Player[]>([]),secret=useRef(""),token=useRef(""),seenWins=useRef(0),wake=useRef<()=>void>(()=>{}),dirty=useRef(false),synced=useRef(false);
  const revision=useRef(0);
+ const hostLock=useRef<(() => void)|null>(null);
+ useEffect(()=>()=>{hostLock.current?.();hostLock.current=null;},[]);
 
  useEffect(()=>{
   const p=new URLSearchParams(location.search),id=p.get("room"),t=THEME_LIST.find(t=>t.id===p.get("theme"));
@@ -145,15 +148,21 @@ function MulticolorRoom(){
  }
  function publish(next:Round){current.current=next;setRound(next);markChanged();wake.current();}
 
- function resumeHost(){
+ async function resumeHost(){
   if(!savedHost||busy||room)return;
-  secret.current=savedHost.secret;revision.current=savedHost.revision??0;
-  current.current=savedHost.round;roster.current=savedHost.players;
-  seenWins.current=current.current.wins.length;
-  setRound(current.current);setPlayers(roster.current);
-  setUrl(roomLink(savedHost.room,current.current.theme));
-  setStatus("Ripristino partita…");dirty.current=true;synced.current=false;setSyncReady(false);
-  setRoom(savedHost.room);
+  setBusy(true);
+  try{
+   hostLock.current=await acquireHostLock("multi");
+   const latest=readLocal<HostSession>(HOST_SESSION);
+   if(!latest||latest.room!==savedHost.room){setSavedHost(latest);throw Error("Il salvataggio è cambiato. Seleziona di nuovo la partita.");}
+   secret.current=latest.secret;revision.current=latest.revision??0;
+   current.current=latest.round;roster.current=latest.players;
+   seenWins.current=current.current.wins.length;
+   setRound(current.current);setPlayers(roster.current);
+   setUrl(roomLink(latest.room,current.current.theme));
+   setStatus("Ripristino partita…");dirty.current=true;synced.current=false;setSyncReady(false);
+   setRoom(latest.room);
+  }catch(e){hostLock.current?.();hostLock.current=null;setStatus(String(e));}finally{setBusy(false);}
  }
  function askConfirmation(action:"new"|"close"){
   previousFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
@@ -166,12 +175,15 @@ function MulticolorRoom(){
   }
   setBusy(true);setStatus("Creazione sala…");
   try{
+   hostLock.current=await acquireHostLock("multi");
+   const latest=readLocal<HostSession>(HOST_SESSION);
+   if(latest&&!latest.round.closed&&!confirmed){setSavedHost(latest);askConfirmation("new");hostLock.current();hostLock.current=null;return;}
    secret.current=crypto.randomUUID();
    const id=await newRoom(secret.current);
-   revision.current=0;
+   revision.current=1;
    await api({kind:"create",room:id,secret:secret.current,theme:current.current.theme});
    saveHost(id);setRoom(id);setUrl(roomLink(id,current.current.theme));setStatus("Iscrizioni aperte");
-  }catch(e){setStatus(String(e));}finally{setBusy(false);}
+  }catch(e){hostLock.current?.();hostLock.current=null;setStatus(String(e));}finally{setBusy(false);}
  }
  useEffect(()=>{
   if(!room||guest||!secret.current)return;

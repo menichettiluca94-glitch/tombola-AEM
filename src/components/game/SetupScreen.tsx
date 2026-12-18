@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { StartInstructions } from "./StartInstructions";
 import { motion } from "framer-motion";
 import { useGameStore } from "@/hooks/game/useGameStore";
-import { GAME_COLORS, THEME_LIST, THEMES, applyThemeVars } from "@/lib/game/constants";
+import { GAME_COLORS, THEME_LIST, THEMES, applyThemeVars, getDistribution } from "@/lib/game/constants";
 import type { ThemeId } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { startMusic, stopMusic, unlockAudio } from "@/lib/sound/audio";
@@ -124,9 +124,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
     // Lo store persistente mantiene già lo stato: basta forzare il phase.
   };
 
-  const totals: Record<number, number> = {
-    2: 40, 3: 60, 4: 80, 5: 70, 6: 60, 7: 70, 8: 80, 9: 90, 10: 80,
-  };
+
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -427,7 +425,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
             </div>
             <div className="font-arcade text-lg text-muted-foreground">
               {playerCount} giocatori · 1 tabellone ·{" "}
-              <span className="neon-lime">{totals[playerCount]} card totali</span>
+              <span className="neon-lime">{getDistribution(playerCount).total} card totali</span>
             </div>
           </div>
 

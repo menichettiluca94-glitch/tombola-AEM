@@ -6,6 +6,7 @@ export type ColorKey =
   | "giallo"
   | "verde"
   | "azzurro"
+  | "arancione"
   | "grafite"
   | "viola"
   | "magenta"

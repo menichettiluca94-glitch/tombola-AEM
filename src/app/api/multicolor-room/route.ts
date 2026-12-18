@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { getCache } from "@vercel/functions";
 import { createHash } from "node:crypto";
 import { initial, type Round, type Player } from "@/lib/game/multicolor";
@@ -106,6 +107,9 @@ export async function POST(req: Request) {
       // Una scheda con uno stato più vecchio non deve sovrascrivere quello recente.
       const stale = write && (
         (x.revision ?? 0) < (old.revision ?? 0) ||
+        ((x.revision ?? 0) === (old.revision ?? 0) &&
+          (!isDeepStrictEqual(x.round, old.round) ||
+           !isDeepStrictEqual(x.players, old.players))) ||
         x.round.drawn.length < old.round.drawn.length ||
         (old.round.closed && !x.round.closed)
       );

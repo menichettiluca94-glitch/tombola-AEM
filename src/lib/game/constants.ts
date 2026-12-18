@@ -12,7 +12,7 @@ export const GAME_COLORS: GameColor[] = [
   { key: "grafite", name: "Grigio", hex: "#424242", textOnColor: "#ffffff" },
   { key: "viola", name: "Viola", hex: "#8E24AA", textOnColor: "#ffffff" },
   { key: "magenta", name: "Magenta", hex: "#D81B60", textOnColor: "#ffffff" },
-  { key: "verdeAcqua", name: "Verde", hex: "#26A69A", textOnColor: "#06231f" },
+  { key: "verdeAcqua", name: "Verde acqua", hex: "#26A69A", textOnColor: "#06231f" },
 ];
 
 export function getColorsForPlayers(count: number): GameColor[] {
@@ -24,9 +24,9 @@ export const DISTRIBUTION: Record<
   number,
   { cardsPerColor: number; total: number }
 > = {
-  2: { cardsPerColor: 20, total: 40 },
-  3: { cardsPerColor: 20, total: 60 },
-  4: { cardsPerColor: 20, total: 80 },
+  2: { cardsPerColor: 15, total: 30 },
+  3: { cardsPerColor: 15, total: 45 },
+  4: { cardsPerColor: 15, total: 60 },
   5: { cardsPerColor: 14, total: 70 },
   6: { cardsPerColor: 10, total: 60 },
   7: { cardsPerColor: 10, total: 70 },

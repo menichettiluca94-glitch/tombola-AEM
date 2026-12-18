@@ -85,6 +85,12 @@ export function publicGame(g: OnlineGame): PublicGame {
   };
 }
 
+// In sala d'attesa il banditore può liberare il posto di chi è offline.
+export function removeDisconnectedPlayer(g: OnlineGame, id: string): OnlineGame {
+  if (g.phase !== "lobby" || !g.players.some(p => p.id === id && !p.connected)) return g;
+  return { ...g, players: g.players.filter(p => p.id !== id), revision: g.revision + 1 };
+}
+
 export function start(g: OnlineGame): OnlineGame {
   if (
     g.phase !== "lobby" ||
