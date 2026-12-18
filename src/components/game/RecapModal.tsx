@@ -73,7 +73,7 @@ export function RecapModal({
                 RECAP PARTITA
               </h2>
               <p className="font-arcade text-xl text-muted-foreground mt-1">
-                Stato scoperta di ogni colore e vincite ottenute.
+                Progresso verso la tombola di ogni colore e vincite ottenute.
               </p>
             </div>
 
@@ -82,7 +82,8 @@ export function RecapModal({
               {colors.map((c) => {
                 const revealed = countRevealedForColor(cards, c);
                 const total = config.cardsPerColor;
-                const pct = total > 0 ? Math.round((revealed / total) * 100) : 0;
+                const target = tombolaThreshold(total);
+                const pct = Math.min(100, Math.round((revealed / target) * 100));
                 const isTombola = wins.some(w => w.color.key === c.key && w.level === "tombola");
                 return (
                   <div key={c.key} className="space-y-2">
@@ -101,7 +102,7 @@ export function RecapModal({
                         )}
                       </span>
                       <span className="text-muted-foreground font-bold">
-                        {revealed}/{total}{" "}
+                        {revealed}/{target}{" "}
                         <span className="text-base opacity-70">({pct}%)</span>
                       </span>
                     </div>
@@ -145,7 +146,7 @@ export function RecapModal({
                             : "border-border text-muted-foreground opacity-50"
                         }`}
                       >
-                        {WIN_LABELS.tombola} ({tombolaThreshold(total)} punti)
+                        {WIN_LABELS.tombola} ({target} punti)
                       </span>
                     </div>
                   </div>

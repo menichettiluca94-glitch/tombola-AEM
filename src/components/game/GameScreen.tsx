@@ -410,7 +410,7 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
                   <span className="rounded-full w-3 h-3 shrink-0" style={{background:p.color.hex}}/>
                   <span className="font-bold truncate" title={p.name||p.color.name}>{p.name||p.color.name}</span>
                 </div>
-                <div className="font-display text-sm neon-gold tabular-nums">{p.score}/{config.cardsPerColor}</div>
+                <div className="font-display text-sm neon-gold tabular-nums">{p.score}/{tombolaThreshold(config.cardsPerColor)}</div>
                 <div className="text-xs text-muted-foreground">Copri {wallet.cover} · Giro {wallet.reverse} · Colore {"swap" in wallet ? wallet.swap ?? 0 : 0}</div>
                 {i===turnIndex&&<span className="text-xs neon-lime">DI TURNO</span>}
               </div>;
