@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { cn } from "@/lib/utils";
 import {
@@ -14,6 +15,7 @@ import {
   VolumeX,
   Mic,
   MicOff,
+  AlertTriangle,
 } from "lucide-react";
 import { startMusic, stopMusic } from "@/lib/sound/audio";
 
@@ -38,6 +40,8 @@ export function GameHeader({ onOpenRecap, identity }: GameHeaderProps) {
   const calledCount = useGameViewStore((s) => s.calledNumbers.length);
 
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [confirmation, setConfirmation] = useState<"exit" | "restart" | null>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const onFsChange = () =>
@@ -63,14 +67,17 @@ export function GameHeader({ onOpenRecap, identity }: GameHeaderProps) {
     }
   };
 
-  const handleNewGame = () => {
-    if (confirm("Iniziare una NUOVA partita con gli stessi giocatori? I progressi attuali saranno persi.")) {
-      newGame();
-    }
+  const askConfirmation = (action: "exit" | "restart") => {
+    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setConfirmation(action);
   };
 
-  const handleExit = () => {
-    if (confirm("Uscire e tornare al setup? La partita corrente verrà persa.")) {
+  const confirmAction = () => {
+    const action = confirmation;
+    setConfirmation(null);
+    if (action === "restart") {
+      newGame();
+    } else if (action === "exit") {
       stopSpeaking();
       resetAll();
       window.scrollTo(0, 0);
@@ -78,12 +85,13 @@ export function GameHeader({ onOpenRecap, identity }: GameHeaderProps) {
   };
 
   return (
+    <>
     <header className="sticky top-0 z-40 border-b border-[rgba(255,45,149,0.3)] bg-[rgba(10,10,18,0.85)] backdrop-blur-md">
       <div className="px-3 sm:px-4 py-2 flex items-center justify-between gap-2 flex-wrap">
         {/* LOGO */}
         <div className="flex items-center gap-2 min-w-0">
           <button
-            onClick={handleExit}
+            onClick={() => askConfirmation("exit")}
             type="button"
             className="neon-cyan shrink-0 whitespace-nowrap text-base"
             title="Torna alla Home"
@@ -182,7 +190,7 @@ export function GameHeader({ onOpenRecap, identity }: GameHeaderProps) {
           </IconButton>
 
           <IconButton
-            onClick={handleNewGame}
+            onClick={() => askConfirmation("restart")}
             title="Nuova partita (stessi giocatori)"
             active={false}
           >
@@ -191,6 +199,43 @@ export function GameHeader({ onOpenRecap, identity }: GameHeaderProps) {
         </div>
       </div>
     </header>
+
+    <AlertDialog.Root open={confirmation !== null} onOpenChange={open => { if (!open) setConfirmation(null); }}>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="fixed inset-0 z-[10000] bg-black/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
+        <AlertDialog.Content
+          className="fixed top-1/2 left-1/2 z-[10001] -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto arcade-panel rounded-2xl p-6 sm:p-8 text-center space-y-4 data-[state=open]:animate-in data-[state=open]:zoom-in-95 data-[state=open]:fade-in-0 duration-200"
+          style={{ borderColor: "var(--arcade-gold)", boxShadow: "0 0 32px color-mix(in srgb, var(--arcade-gold) 40%, transparent)" }}
+          onCloseAutoFocus={event => {
+            event.preventDefault();
+            if (previousFocus.current?.isConnected) previousFocus.current.focus();
+          }}
+        >
+          <div className="mx-auto w-16 h-16 rounded-full border-2 border-[var(--arcade-gold)] bg-black/40 flex items-center justify-center">
+            <AlertTriangle className="w-8 h-8 neon-gold" />
+          </div>
+          <AlertDialog.Title className="font-display text-sm sm:text-base neon-gold leading-relaxed">
+            {confirmation === "restart" ? "NUOVA PARTITA?" : "TORNARE ALLA HOME?"}
+          </AlertDialog.Title>
+          <AlertDialog.Description className="font-arcade text-lg text-foreground leading-snug">
+            {confirmation === "restart"
+              ? "Inizierai una nuova partita con gli stessi giocatori. I progressi attuali verranno persi."
+              : identity
+                ? "Uscirai dalla schermata di gioco. Vuoi tornare alla Home?"
+                : "La partita corrente verrà persa. Vuoi davvero uscire?"}
+          </AlertDialog.Description>
+          <div className="grid gap-3 sm:grid-cols-2 pt-2">
+            <AlertDialog.Cancel className="btn-arcade-lime px-3 py-3 rounded-lg text-xs">
+              {confirmation === "restart" ? "ANNULLA" : "CONTINUA A GIOCARE"}
+            </AlertDialog.Cancel>
+            <AlertDialog.Action className="btn-arcade border border-[var(--arcade-gold)] px-3 py-3 rounded-lg text-xs" onClick={confirmAction}>
+              {confirmation === "restart" ? "NUOVA PARTITA" : "TORNA ALLA HOME"}
+            </AlertDialog.Action>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+    </>
   );
 }
 
