@@ -19,6 +19,9 @@ import {
 import {
   createDeck,
   detectWins,
+  rankedColors,
+  remainingPlayers,
+  nextActiveTurn,
   findCoveredCardOfColor,
   getCardByNumber,
   pickRandomAvailableNumber,
@@ -172,21 +175,25 @@ export const useGameStore = create<Store>()(
         const bonusByColor = { ...wallets(state) };
         const key = card.color.key;
         const earned = bonusByColor[key] ?? { cover: 0, reverse: 0 };
-        if (card.symbol === "cambiaColore") bonusByColor[key] = { ...earned, swap: (earned.swap ?? 0) + 1 };
-        if (card.symbol === "copri2") bonusByColor[key] = { ...earned, cover: earned.cover + 2 };
-        if (card.symbol === "cambioGiro") bonusByColor[key] = { ...earned, reverse: earned.reverse + 1 };
-        const count = state.config?.playerCount ?? 1;
-        const turnIndex = (state.turnIndex + state.turnDirection + count) % count;
-        const nextKey = state.config?.players[turnIndex]?.color.key;
-        const nextWallet = nextKey ? bonusByColor[nextKey] ?? { cover: 0, reverse: 0 } : { cover: 0, reverse: 0 };
+        if (!rankedColors(state.wins).includes(key)) {
+          if (card.symbol === "cambiaColore") bonusByColor[key] = { ...earned, swap: (earned.swap ?? 0) + 1 };
+          if (card.symbol === "copri2") bonusByColor[key] = { ...earned, cover: earned.cover + 2 };
+          if (card.symbol === "cambioGiro") bonusByColor[key] = { ...earned, reverse: earned.reverse + 1 };
+        }
 
         // rileva vincita
         const alreadyWon = wonLevelsForColor(state.wins, card.color);
         const newWins = detectWins(newCards, card.color, alreadyWon);
         const win = newWins.at(-1) ?? null;
         const wins = newWins.length ? [...state.wins, ...newWins] : state.wins;
+        const players = state.config?.players ?? [];
+        const finished = remainingPlayers(players, wins).length <= 1;
+        const turnIndex = nextActiveTurn(players, wins, state.turnIndex, state.turnDirection);
+        const nextKey = players[turnIndex]?.color.key;
+        const nextWallet = !finished && nextKey ? bonusByColor[nextKey] ?? { cover: 0, reverse: 0 } : { cover: 0, reverse: 0 };
 
         set({
+          phase: finished ? "finished" : "playing",
           cards: newCards,
           calledNumbers,
           turnIndex,
@@ -206,7 +213,7 @@ export const useGameStore = create<Store>()(
         const state = get();
         if (state.phase !== "playing" || state.isSpinning) return;
         const revealed = state.cards.find((c) => c.id === revealedCardId);
-        if (!revealed || !revealed.revealed || revealed.covered) return;
+        if (!revealed || !revealed.revealed || revealed.covered || rankedColors(state.wins).includes(revealed.color.key)) return;
         const { key, wallet } = currentWallet(state);
         if (!key || key !== targetColorKey || (wallet.swap ?? 0) < 1) return;
         const targetColor = state.config?.players[state.turnIndex]?.color;
@@ -232,9 +239,21 @@ export const useGameStore = create<Store>()(
           const already = wonLevelsForColor(newWins, col);
           newWins.push(...detectWins(newCards, col, already));
         }
+        const bonusByColor = { ...wallets(state), [key]: { ...wallet, swap: (wallet.swap ?? 0) - 1 } };
+        const players = state.config?.players ?? [];
+        const finished = remainingPlayers(players, newWins).length <= 1;
+        const turnIndex = rankedColors(newWins).includes(key)
+          ? nextActiveTurn(players, newWins, state.turnIndex, state.turnDirection)
+          : state.turnIndex;
+        const nextKey = players[turnIndex]?.color.key;
+        const nextWallet = !finished && nextKey ? bonusByColor[nextKey] ?? { cover: 0, reverse: 0 } : { cover: 0, reverse: 0 };
         set({
+          phase: finished ? "finished" : "playing",
           cards: newCards,
-          bonusByColor: { ...wallets(state), [key]: { ...wallet, swap: (wallet.swap ?? 0) - 1 } },
+          turnIndex,
+          bonusByColor,
+          copri2Available: nextWallet.cover,
+          cambioGiroAvailable: nextWallet.reverse,
           wins: newWins,
           lastWin: newWins.length > winsBefore.length
             ? newWins[newWins.length - 1]
@@ -247,7 +266,7 @@ export const useGameStore = create<Store>()(
         const { key, wallet } = currentWallet(state);
         if (!key || state.phase !== "playing" || state.isSpinning || wallet.cover <= 0) return;
         const card = state.cards.find((c) => c.id === cardId);
-        if (!card || !card.revealed || card.covered) return;
+        if (!card || !card.revealed || card.covered || rankedColors(state.wins).includes(card.color.key)) return;
         // "Coprire" una card significa RESETTARLA allo stato iniziale:
         // torna a mostrare il numero, è di nuovo selezionabile dai giocatori.
         // La rimuoviamo anche dai numeri chiamati.
@@ -272,7 +291,7 @@ export const useGameStore = create<Store>()(
       reverseTurn: () => {
         const state = get();
         const { key, wallet } = currentWallet(state);
-        if (!key || state.phase !== "playing" || state.isSpinning || !state.config || state.config.playerCount < 3 || wallet.reverse <= 0) return;
+        if (!key || state.phase !== "playing" || state.isSpinning || !state.config || remainingPlayers(state.config.players, state.wins).length < 3 || wallet.reverse <= 0) return;
         set({
           turnDirection: state.turnDirection === 1 ? -1 : 1,
           bonusByColor: { ...wallets(state), [key]: { ...wallet, reverse: wallet.reverse - 1 } },
@@ -347,7 +366,19 @@ export const useGameStore = create<Store>()(
       toggleVoice: () =>
         set((s) => ({ sound: { ...s.sound, voiceEnabled: !s.sound.voiceEnabled } })),
 
-      setHydrated: (v) => set({ _hydrated: v }),
+      setHydrated: (v) => {
+        const state = get();
+        const players = state.config?.players ?? [];
+        if (v && state.phase === "playing" && players.length) {
+          const finished = remainingPlayers(players, state.wins).length <= 1;
+          const turnIndex = rankedColors(state.wins).includes(players[state.turnIndex]?.color.key)
+            ? nextActiveTurn(players, state.wins, state.turnIndex, state.turnDirection)
+            : state.turnIndex;
+          const key = players[turnIndex]?.color.key;
+          const wallet = !finished && key ? wallets(state)[key] ?? { cover: 0, reverse: 0 } : { cover: 0, reverse: 0 };
+          set({ _hydrated: v, phase: finished ? "finished" : "playing", turnIndex, copri2Available: wallet.cover, cambioGiroAvailable: wallet.reverse });
+        } else set({ _hydrated: v });
+      },
     }),
     {
       name: "tombola-colorata-v1",

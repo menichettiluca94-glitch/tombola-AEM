@@ -1,7 +1,7 @@
 "use client";
 
 import { useGameViewStore } from "@/hooks/game/useGameViewStore";
-import { countRevealedForColor } from "@/lib/game/distribution";
+import { countRevealedForColor, rankedColors, remainingPlayers } from "@/lib/game/distribution";
 import { cn } from "@/lib/utils";
 import { Dices, Shuffle, ShieldX, Repeat, X } from "lucide-react";
 
@@ -29,8 +29,10 @@ export function BonusBar({
   const spinning = useGameViewStore(s => s.isSpinning);
   const cards = useGameViewStore(s => s.cards);
   const direction = useGameViewStore(s => s.turnDirection);
+  const wins = useGameViewStore(s => s.wins);
+  const placed = rankedColors(wins);
   const blocked = disabled || spinning || waiting;
-  const revealed = cards.filter(c => c.revealed && !c.covered);
+  const revealed = cards.filter(c => c.revealed && !c.covered && !placed.includes(c.color.key));
   // Online i colori nascosti non sono pubblici. Il totale per colore è fisso:
   // una carta del colore è ancora coperta se il punteggio è minore del totale.
   const availableColors = config?.players.map(p => p.color).filter(c =>
@@ -43,7 +45,7 @@ export function BonusBar({
   const selected = revealed.find(c => c.id === pendingChangeColorCardId);
   const targets = availableColors.filter(c => c.key === own?.key && c.key !== selected?.color.key);
   const canSwap = swaps > 0 && revealed.some(c => c.color.key !== own?.key) && availableColors.some(c => c.key === own?.key);
-  const canReverse = (config?.playerCount ?? 0) >= 3;
+  const canReverse = remainingPlayers(config?.players ?? [], wins).length >= 3;
   const active = changeColorMode || copri2Mode;
 
   function cancel() {
@@ -79,7 +81,7 @@ export function BonusBar({
       <div className="text-sm font-arcade text-muted-foreground flex flex-wrap gap-x-4 gap-y-1">
         <span><b className="text-foreground">Cambia colore:</b> {swaps===0?"trova il simbolo per ottenere uno scambio.":canSwap?"trasforma una carta avversaria nel tuo colore.":"serve una carta avversaria scoperta e una tua ancora nascosta."}</span>
         <span><b className="text-foreground">Copri 2:</b> {cover>0?cover+" coperture disponibili; puoi ricoprire carte scoperte.":"trova il simbolo per ottenere 2 coperture."}</span>
-        <span><b className="text-foreground">Cambio giro:</b> {!canReverse?"utile da 3 giocatori.":reverse>0?"inverte i prossimi turni, senza saltare quello attuale.":"trova il simbolo per invertire il giro."}</span>
+        <span><b className="text-foreground">Cambio giro:</b> {!canReverse?"utile da 3 giocatori ancora in gara.":reverse>0?"inverte i prossimi turni, senza saltare quello attuale.":"trova il simbolo per invertire il giro."}</span>
       </div>
       {waiting?<p role="status" className="neon-gold">Attendi la conferma del banditore…</p>:
        disabled?<p className="text-muted-foreground">Bonus utilizzabili solo durante il proprio turno.</p>:

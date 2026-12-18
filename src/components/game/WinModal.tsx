@@ -3,12 +3,14 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { WIN_LABELS } from "@/lib/game/constants";
-import { tombolaThreshold } from "@/lib/game/distribution";
+import { tombolaThreshold, rankedColors } from "@/lib/game/distribution";
 import { Trophy, X, BookOpen } from "lucide-react";
 
 
 export function WinModal() {
   const lastWin = useGameViewStore((s) => s.lastWin);
+  const wins = useGameViewStore((s) => s.wins);
+  const phase = useGameViewStore((s) => s.phase);
   const dismiss = useGameViewStore((s) => s.dismissLastWin);
   const config = useGameViewStore((s) => s.config);
   const smorfiaList = useGameViewStore(s => s.smorfiaList);
@@ -113,7 +115,7 @@ export function WinModal() {
 
             {lastWin.level === "tombola" ? (
               <p className="font-arcade text-sm text-muted-foreground mt-1 blink">
-                Vuoi continuare a giocare per i piazzamenti?
+                {rankedColors(wins).indexOf(lastWin.color.key)+1}° classificato! {phase === "finished" ? "La partita è terminata." : "Gli altri giocatori continuano la partita."}
               </p>
             ) : null}
 

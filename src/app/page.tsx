@@ -22,7 +22,7 @@ export default function Home() {
 
   // Applica il tema salvato in config su <html>
   useEffect(() => {
-    if (!config || phase !== "playing") return;
+    if (!config || phase === "setup") return;
     const themeId = config.themeId;
     document.documentElement.dataset.theme = themeId;
     applyThemeVars(themeId);
@@ -40,7 +40,7 @@ export default function Home() {
     );
   }
 
-  if (phase === "playing" && config) {
+  if (phase !== "setup" && config) {
     return <GameScreen />;
   }
 

@@ -99,6 +99,7 @@ export function detectWins(
   const total = totalForColor(cards, color);
 
   const wins: WinEvent[] = [];
+  if (alreadyWonLevels.includes("tombola")) return wins;
 
   // Livelli intermedi in ordine crescente.
   const thresholds: { level: WinLevel; count: number }[] = [
@@ -119,6 +120,36 @@ export function detectWins(
     wins.push(makeWin("tombola", color));
   }
   return wins;
+}
+
+// L'ordine delle tombole è anche l'ordine della classifica.
+export function rankedColors(wins: WinEvent[]): string[] {
+  return [...new Set(wins.filter(w => w.level === "tombola").map(w => w.color.key))];
+}
+
+export function remainingPlayers<T extends { color: GameColor }>(players: T[], wins: WinEvent[]): T[] {
+  const ranked = new Set(rankedColors(wins));
+  return players.filter(p => !ranked.has(p.color.key));
+}
+
+export function nextActiveTurn(players: { color: GameColor }[], wins: WinEvent[], turn: number, direction: 1 | -1): number {
+  const ranked = new Set(rankedColors(wins));
+  for (let i = 1; i <= players.length; i++) {
+    const next = (turn + direction * i + players.length) % players.length;
+    if (!ranked.has(players[next].color.key)) return next;
+  }
+  return turn;
+}
+
+export function colorRanking<T extends { color: GameColor }>(players: T[], wins: WinEvent[], finished: boolean): (T & { position: number; tombola: boolean })[] {
+  const order = rankedColors(wins);
+  const placed = order.flatMap((key, i) => {
+    const player = players.find(p => p.color.key === key);
+    return player ? [{ ...player, position: i + 1, tombola: true }] : [];
+  });
+  const remaining = remainingPlayers(players, wins);
+  if (finished && remaining.length === 1) placed.push({ ...remaining[0], position: placed.length + 1, tombola: false });
+  return placed;
 }
 
 export function tombolaThreshold(total: number): number {

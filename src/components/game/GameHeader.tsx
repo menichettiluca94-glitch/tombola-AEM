@@ -36,7 +36,8 @@ export function GameHeader({ onOpenRecap, identity }: GameHeaderProps) {
   const config = useGameViewStore((s) => s.config);
   const turnIndex = useGameViewStore((s) => s.turnIndex);
   const turnDirection = useGameViewStore((s) => s.turnDirection);
-  const currentPlayer = config?.players[turnIndex];
+  const phase = useGameViewStore((s) => s.phase);
+  const currentPlayer = phase === "playing" ? config?.players[turnIndex] : undefined;
   const calledCount = useGameViewStore((s) => s.calledNumbers.length);
 
   const [isFullscreen, setIsFullscreen] = useState(false);

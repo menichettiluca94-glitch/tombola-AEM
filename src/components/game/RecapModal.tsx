@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { WIN_LABELS, WIN_THRESHOLDS } from "@/lib/game/constants";
-import { countRevealedForColor, tombolaThreshold } from "@/lib/game/distribution";
+import { countRevealedForColor, tombolaThreshold, rankedColors } from "@/lib/game/distribution";
 import { BarChart3, Trophy, X } from "lucide-react";
 import type { WinLevel } from "@/lib/game/types";
 
@@ -80,7 +80,8 @@ export function RecapModal({
             {/* ISTOGRAMMA ORIZZONTALE */}
             <div className="space-y-4 flex-1 overflow-y-auto pr-1">
               {colors.map((c) => {
-                const revealed = countRevealedForColor(cards, c);
+                const position = rankedColors(wins).indexOf(c.key) + 1;
+                const revealed = position ? tombolaThreshold(config.cardsPerColor) : countRevealedForColor(cards, c);
                 const total = config.cardsPerColor;
                 const target = tombolaThreshold(total);
                 const pct = Math.min(100, Math.round((revealed / target) * 100));
@@ -98,7 +99,7 @@ export function RecapModal({
                         />
                         <span className="font-bold">{config.players.find(p=>p.color.key===c.key)?.name||c.name}</span>
                         {isTombola && (
-                          <Trophy className="w-5 h-5 neon-gold inline" />
+                          <><Trophy className="w-5 h-5 neon-gold inline" /><span className="neon-gold">{position}°</span></>
                         )}
                       </span>
                       <span className="text-muted-foreground font-bold">

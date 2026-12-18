@@ -8,8 +8,9 @@ import {QRCodeCanvas} from "qrcode.react";
 import Link from "next/link";
 import { useGameStore } from "@/hooks/game/useGameStore";
 import { stopSpeaking } from "@/lib/sound/voice";
+import { nextActiveTurn, rankedColors } from "@/lib/game/distribution";
 import {GAME_COLORS,THEME_LIST,applyThemeVars} from "@/lib/game/constants";
-import {initialGame,publicGame,start,act,removeDisconnectedPlayer,type OnlineGame,type PublicGame,type OnlineAction} from "@/lib/game/onlineColor";
+import {initialGame,publicGame,start,act,removeDisconnectedPlayer,normalizeColorGame,type OnlineGame,type PublicGame,type OnlineAction} from "@/lib/game/onlineColor";
 import {OnlineGameScreen} from "@/components/game/OnlineGameScreen";
 const btn="btn-arcade-lime px-4 py-3 rounded-lg text-xs disabled:opacity-40";
 type Command={id:string;playerId:string;color:string;sentAt:number;request:{kind:"join";name:string}|{kind:"action";action:OnlineAction;revision:number}|{kind:"heartbeat"}};
@@ -73,7 +74,7 @@ function OnlineColorRoom(){
    secret.current=latest.secret;ack.current=latest.acks??{};current.current=latest.game;
    await api({kind:"host",room:latest.room,secret:secret.current,game:publicGame(current.current),acks:ack.current});
    setHostRoom(latest.room);
-   publish({...current.current,players:current.current.players.map(p=>({...p,connected:false}))});
+   publish(normalizeColorGame({...current.current,players:current.current.players.map(p=>({...p,connected:false}))}));
    setConnected(true);setStatus("Partita recuperata");
   }catch(e){hostLock.current?.();hostLock.current=null;setStatus(String(e));}finally{setBusy(false);}
  }
@@ -165,13 +166,13 @@ function OnlineColorRoom(){
  },[guest,connected,room]);
  async function join(){if(busy||!connected||!name.trim()||!color)return;setBusy(true);pending.current={id:crypto.randomUUID(),color,request:{kind:"join",name}};setStatus("Iscrizione in corso…");wakeGuest.current();}
  function send(action:OnlineAction){const p=game.players.find(p=>p.id===me);if(!p||!connected||pending.current?.request.kind==="action")return;setBusy(true);setStatus("Azione in corso…");pending.current={id:crypto.randomUUID(),color:p.color.key,request:{kind:"action",action,revision:game.revision}};wakeGuest.current();}
- const player=game.players.find(p=>p.id===me),turn=game.players[game.turn],mine=guest&&connected&&game.phase==="playing"&&turn?.id===me&&!!player;
+ const player=game.players.find(p=>p.id===me),turn=game.players[game.turn],mine=guest&&connected&&game.phase==="playing"&&turn?.id===me&&!!player&&!rankedColors(game.wins).includes(player.color.key);
  const available=GAME_COLORS.filter(c=>!game.players.some(p=>p.color.key===c.key));
  if(game.phase!=="lobby"&&(!guest||player)){
  return <>{hostConflict&&<p role="alert" className="arcade-panel p-3 neon-gold">{status}</p>}{storageWarning&&<p role="alert">{storageWarning}</p>}{!guest&&url&&<details className="arcade-panel p-2"><summary>QR per rientrare nella partita</summary><QRCodeCanvas value={url} size={180} level="M" marginSize={4}/><a href={url} className="break-all">{url}</a></details>}<OnlineGameScreen game={game} me={me} canPlay={mine} waiting={busy} host={!guest} send={send} onExit={()=>{stopSpeaking();useGameStore.getState().resetAll();location.href="/";}} onRestart={()=>{if(!guest&&!hostConflict){const g=current.current;publish(start({...g,phase:"lobby",wins:[],last:null,cards:[]}));}}}/>
  {guest&&connected&&!busy&&status!=="Collegato alla sala"&&<p role="status" className="fixed bottom-3 right-3 z-50 arcade-panel rounded p-3">{status}</p>}
  {guest&&!connected&&<div className="fixed bottom-3 right-3 z-[10000] arcade-panel p-3 rounded"><p>{status}</p><button className={btn} disabled={busy} onClick={()=>connect()}>Ricollegati</button></div>}
- {!guest&&!hostConflict&&turn&&!turn.connected&&game.phase==="playing"&&<button className="fixed bottom-3 right-3 z-50 btn-arcade p-3 rounded" onClick={()=>{const g=current.current;if(!g.players[g.turn]?.connected)publish({...g,turn:(g.turn+g.direction+g.players.length)%g.players.length,revision:g.revision+1});}}>Salta disconnesso</button>}
+ {!guest&&!hostConflict&&turn&&!turn.connected&&game.phase==="playing"&&<button className="fixed bottom-3 right-3 z-50 btn-arcade p-3 rounded" onClick={()=>{const g=current.current;if(!g.players[g.turn]?.connected)publish({...g,turn:nextActiveTurn(g.players,g.wins,g.turn,g.direction),revision:g.revision+1});}}>Salta disconnesso</button>}
  </>;
  }
  return <main className="max-w-6xl mx-auto p-4 sm:p-8 space-y-4">

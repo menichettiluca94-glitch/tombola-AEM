@@ -2,6 +2,9 @@ import { GAME_COLORS } from "./constants";
 import {
   createDeck,
   detectWins,
+  rankedColors,
+  remainingPlayers,
+  nextActiveTurn,
   wonLevelsForColor,
   pickRandomAvailableNumber,
   findCoveredCardOfColor,
@@ -123,6 +126,14 @@ export function start(g: OnlineGame): OnlineGame {
   };
 }
 
+export function normalizeColorGame(g: OnlineGame): OnlineGame {
+  if (g.phase !== "playing") return g;
+  const finished = remainingPlayers(g.players, g.wins).length <= 1;
+  const turn = rankedColors(g.wins).includes(g.players[g.turn]?.color.key)
+    ? nextActiveTurn(g.players, g.wins, g.turn, g.direction) : g.turn;
+  return finished || turn !== g.turn ? { ...g, turn, phase: finished ? "finished" : "playing", revision: g.revision + 1 } : g;
+}
+
 export function act(
   g: OnlineGame,
   id: string,
@@ -131,7 +142,8 @@ export function act(
   if (
     g.phase !== "playing" ||
     g.players[g.turn]?.id !== id ||
-    !g.players[g.turn].connected
+    !g.players[g.turn].connected ||
+    rankedColors(g.wins).includes(g.players[g.turn].color.key)
   )
     return g;
 
@@ -145,12 +157,12 @@ export function act(
 
   // CAMBIO GIRO
   if (action.kind === "reverse") {
-    if (wallet.reverse < 1 || g.players.length < 3) return g;
+    if (wallet.reverse < 1 || remainingPlayers(g.players, g.wins).length < 3) return g;
     direction = direction === 1 ? -1 : 1;
     bonus = { ...bonus, [id]: { ...wallet, reverse: wallet.reverse - 1 } };
   } else if (action.kind === "cover") {
     const c = cards.find((c) => c.number === action.number && c.revealed);
-    if (!c || wallet.cover < 1) return g;
+    if (!c || wallet.cover < 1 || rankedColors(g.wins).includes(c.color.key)) return g;
 
     cards = cards.map((x) =>
       x.id === c.id
@@ -163,7 +175,7 @@ export function act(
     const c = cards.find((c) => c.number === action.number && c.revealed);
     const target = g.players[g.turn]?.color;
     if ((wallet.swap ?? 0) < 1 || target?.key !== action.color) return g;
-    if (!c || !target || target.key === c.color.key) return g;
+    if (!c || !target || target.key === c.color.key || rankedColors(g.wins).includes(c.color.key)) return g;
 
     const other = findCoveredCardOfColor(cards, target);
     if (!other) return g;
@@ -197,14 +209,14 @@ export function act(
 
     const owner = g.players.find((p) => p.color.key === c.color.key)!;
     const w = g.bonus[owner.id] ?? { cover: 0, reverse: 0 };
-    if (c.symbol === "cambiaColore")
-      bonus = { ...bonus, [owner.id]: { ...w, swap: (w.swap ?? 0) + 1 } };
-    if (c.symbol === "copri2")
-      bonus = { ...bonus, [owner.id]: { ...w, cover: w.cover + 2 } };
-    if (c.symbol === "cambioGiro")
-      bonus = { ...bonus, [owner.id]: { ...w, reverse: w.reverse + 1 } };
-
-    turn = (turn + direction + g.players.length) % g.players.length;
+    if (!rankedColors(g.wins).includes(c.color.key)) {
+      if (c.symbol === "cambiaColore")
+        bonus = { ...bonus, [owner.id]: { ...w, swap: (w.swap ?? 0) + 1 } };
+      if (c.symbol === "copri2")
+        bonus = { ...bonus, [owner.id]: { ...w, cover: w.cover + 2 } };
+      if (c.symbol === "cambioGiro")
+        bonus = { ...bonus, [owner.id]: { ...w, reverse: w.reverse + 1 } };
+    }
   } else return g;
 
   // VERIFICA VINCITE
@@ -218,6 +230,10 @@ export function act(
       });
   }
 
+  if (action.kind === "draw" || action.kind === "random" || rankedColors(wins).includes(g.players[turn].color.key)) {
+    turn = nextActiveTurn(g.players, wins, turn, direction);
+  }
+
   return {
     ...g,
     cards,
@@ -227,6 +243,6 @@ export function act(
     turn,
     wins,
     revision: g.revision + 1,
-    phase: cards.every((c) => c.revealed) ? "finished" : "playing",
+    phase: remainingPlayers(g.players, wins).length <= 1 ? "finished" : "playing",
   };
 }

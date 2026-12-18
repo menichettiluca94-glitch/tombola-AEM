@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGameViewStore, useGameViewApi } from "@/hooks/game/useGameViewStore";
 import { getGridColumns, WIN_LABELS } from "@/lib/game/constants";
-import { countRevealedForColor, tombolaThreshold } from "@/lib/game/distribution";
+import { countRevealedForColor, tombolaThreshold, rankedColors, colorRanking, remainingPlayers } from "@/lib/game/distribution";
 import {
   playSpinTick,
   playLand,
@@ -34,6 +34,7 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
   const calledNumbers = useGameViewStore((s) => s.calledNumbers);
   const error = useGameViewStore((s) => s.error);
   const lastWin = useGameViewStore((s) => s.lastWin);
+  const wins = useGameViewStore((s) => s.wins);
   const sound = useGameViewStore((s) => s.sound);
   const applyCopri2 = useGameViewStore((s) => s.applyCopri2);
   const turnIndex = useGameViewStore(s=>s.turnIndex);
@@ -203,7 +204,8 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
         const stAfter = gameApi.getState();
         const newWin = stAfter.wins.length > st.wins.length ? stAfter.wins.at(-1) : null;
 
-        if (revealedCard.symbol) {
+        const symbolAvailable = revealedCard.symbol && stAfter.phase === "playing" && !rankedColors(stAfter.wins).includes(revealedCard.color.key);
+        if (symbolAvailable) {
           if(st.sound.sfxEnabled)scheduleAnnouncement(() => playSymbol(), 400);
           scheduleAnnouncement(() => {
             setSymbolPopup({
@@ -246,7 +248,7 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
             }, 2200);
 
             // (3) simbolo — dopo la vincita
-            if (revealedCard.symbol) {
+            if (symbolAvailable) {
               const symPhrase =
                 revealedCard.symbol === "cambioGiro"
                   ? `Evviva! ${revealedCard.color.name} ha trovato Cambio giro!`
@@ -255,7 +257,7 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
                 speak(symPhrase, { interrupt: false });
               }, 4400);
             }
-          } else if (revealedCard.symbol) {
+          } else if (symbolAvailable) {
             // nessuna vincita ma c'è il simbolo → dopo il numero+colore
             const symPhrase =
               revealedCard.symbol === "cambioGiro"
@@ -294,7 +296,7 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
   // handler click su card (per modalità bonus)
   const handleCardClick = useCallback(
     (card: CardType) => {
-      if (!canAct || !card.revealed || card.covered) return;
+      if (!canAct || !card.revealed || card.covered || rankedColors(gameApi.getState().wins).includes(card.color.key)) return;
       if (changeColorMode) {
         const st = gameApi.getState();
         const own = st.config?.players[st.turnIndex]?.color.key;
@@ -313,7 +315,31 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
   if (!config) return null;
 
   const cols = getGridColumns(cards.length);
-  const playerScores = config.players.map(p=>({ ...p, score:countRevealedForColor(cards,p.color) }));
+  const placed = rankedColors(wins);
+  const target = tombolaThreshold(config.cardsPerColor);
+  const ranking = colorRanking(config.players, wins, phase === "finished");
+  const playerScores = config.players.map(p=>({ ...p, score:placed.includes(p.color.key) ? target : countRevealedForColor(cards,p.color) }));
+  if (phase === "finished") {
+    return <div className="min-h-screen flex flex-col">
+      <GameHeader identity={identity} onOpenRecap={() => setRecapOpen(true)} />
+      <main className="w-full max-w-3xl mx-auto p-4 sm:p-8 space-y-4">
+        <h1 className="font-display neon-pink text-center text-lg sm:text-2xl">CLASSIFICA FINALE</h1>
+        <section className="arcade-panel rounded-xl p-4 space-y-3">
+          {ranking.map(p=><div key={p.color.key} className="rounded-lg border-2 p-3 flex items-center justify-between gap-3" style={{borderColor:p.color.hex}}>
+            <div className="min-w-0 flex items-center gap-3">
+              <span className="font-display neon-gold text-sm shrink-0">{p.position===1?"🏆 ":""}{p.position}°</span>
+              <span className="w-5 h-5 rounded-full shrink-0" style={{background:p.color.hex}}/>
+              <span className="font-bold break-words min-w-0">{p.name || p.color.name}</span>
+            </div>
+            <span className="text-sm text-right shrink-0">{p.tombola?"Tombola":countRevealedForColor(cards,p.color)+" punti"}</span>
+          </div>)}
+        </section>
+        <button type="button" className="btn-arcade-lime w-full px-4 py-3 rounded-lg text-xs" onClick={()=>{stopSpeaking();gameApi.getState().resetAll();}}>TORNA ALLA HOME</button>
+      </main>
+      <WinModal />
+      <RecapModal open={recapOpen} onOpenChange={setRecapOpen} />
+    </div>;
+  }
   const ownColor = config.players[turnIndex]?.color.key;
   const swaps = ownColor ? wallets?.[ownColor]?.swap ?? 0 : 0;
 
@@ -401,23 +427,27 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
           </div>
 
           <section aria-label="Punteggi giocatori" className="space-y-1">
-            <h2 className="font-display neon-gold text-xs">PUNTEGGI <span className="font-arcade text-muted-foreground text-sm">· 1 punto per carta scoperta · Tombola a {tombolaThreshold(config.cardsPerColor)} punti</span></h2>
+            <h2 className="font-display neon-gold text-xs">PUNTEGGI <span className="font-arcade text-muted-foreground text-sm">· 1 punto per carta scoperta · Tombola a {target} punti · {remainingPlayers(config.players,wins).length} in gioco</span></h2>
             <div className="flex flex-wrap gap-1.5">
             {playerScores.map((p,i)=>{
+              const position=placed.indexOf(p.color.key)+1;
               const wallet=wallets?.[p.color.key]??(i===turnIndex?{cover,reverse}:{cover:0,reverse:0});
-              return <div key={p.color.key} className="rounded-lg border-2 px-2 py-1.5 bg-black/40 flex-1 min-w-[105px] max-w-[190px]" style={{borderColor:p.color.hex,boxShadow:i===turnIndex?"0 0 10px "+p.color.hex:"none"}}>
+              return <div key={p.color.key} className="rounded-lg border-2 px-2 py-1.5 bg-black/40 flex-1 min-w-[105px] max-w-[190px]" style={{borderColor:p.color.hex,boxShadow:i===turnIndex&&!position?"0 0 10px "+p.color.hex:"none"}}>
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="rounded-full w-3 h-3 shrink-0" style={{background:p.color.hex}}/>
                   <span className="font-bold truncate" title={p.name||p.color.name}>{p.name||p.color.name}</span>
                 </div>
-                <div className="font-display text-sm neon-gold tabular-nums">{p.score}/{tombolaThreshold(config.cardsPerColor)}</div>
-                <div className="text-xs text-muted-foreground">Copri {wallet.cover} · Giro {wallet.reverse} · Colore {"swap" in wallet ? wallet.swap ?? 0 : 0}</div>
-                {i===turnIndex&&<span className="text-xs neon-lime">DI TURNO</span>}
+                <div className="font-display text-sm neon-gold tabular-nums">{p.score}/{target}</div>
+                {position>0?<span className="font-bold text-sm neon-lime">🏆 {position}° CLASSIFICATO</span>:<>
+                  <div className="text-xs text-muted-foreground">Copri {wallet.cover} · Giro {wallet.reverse} · Colore {"swap" in wallet ? wallet.swap ?? 0 : 0}</div>
+                  {i===turnIndex&&<span className="text-xs neon-lime">DI TURNO</span>}
+                </>}
               </div>;
             })}
             </div>
           </section>
 
+          {identity&&placed.includes(identity.color.key)&&<p role="status" className="arcade-panel rounded p-3 neon-lime">Ti sei classificato al {placed.indexOf(identity.color.key)+1}° posto! Attendi la classifica finale.</p>}
           <BonusBar
             disabled={!canPlay||phase!=="playing"}
             waiting={waiting}
@@ -447,8 +477,8 @@ export function GameScreen({ online = false, canPlay = true, waiting = false, id
                 isCharging={isCharging && spinTargetId === card.id}
                 isSpinning={isSpinning}
                 spotlightIndex={spotlightIndex}
-                changeColorMode={canAct && changeColorMode && swaps>0 && ownColor!==card.color.key}
-                copri2Mode={canAct && copri2Mode && cover>0}
+                changeColorMode={canAct && changeColorMode && swaps>0 && ownColor!==card.color.key && !placed.includes(card.color.key)}
+                copri2Mode={canAct && copri2Mode && cover>0 && !placed.includes(card.color.key)}
                 onCardClick={handleCardClick}
               />
             ))}

@@ -486,7 +486,7 @@ export function SetupScreen({ onNavigateToEdit }: { onNavigateToEdit: () => void
                 <span className="neon-lime">Quaterna</span> (4),{" "}
                 <span className="neon-lime">Cinquina</span> (5),{" "}
                 <span className="neon-gold">TOMBOLA!</span> (totale delle card di
-                quel colore meno 5). Parte una modale di vittoria + voce sintetica.
+                quel colore meno 5). Chi fa tombola si classifica ed esce dai turni. La partita termina quando rimane un solo giocatore, classificato ultimo.
               </Step>
               <Step n={6} title="Numeri già detti">
                 Se un giocatore dice un numero già uscito o fuori range, appare
